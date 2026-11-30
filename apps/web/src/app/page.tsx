@@ -3,11 +3,14 @@ import { StrategyForm } from "./StrategyForm";
 export default function HomePage() {
   return (
     <>
-      <h1>RSI mean-reversion backtest</h1>
-      <p className="lede">
-        Buys when RSI falls below the entry level and sells when it rises above the exit level.
-        Orders fill at the next day&apos;s open, after commission and slippage.
-      </p>
+      <header className="page-head">
+        <h1>Backtest an RSI strategy</h1>
+        <p className="lede">
+          Pick a ticker and the RSI levels to buy and sell at. QuantPilot replays the rules on daily
+          prices, fills each order at the next day&apos;s open after costs, and compares the result
+          with buying and holding.
+        </p>
+      </header>
       <StrategyForm />
     </>
   );
