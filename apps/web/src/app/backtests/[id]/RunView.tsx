@@ -67,22 +67,47 @@ export function RunView({ id }: { id: string }) {
   if (!run) return <p className="muted">Loading…</p>;
 
   const s = run.strategy;
+  const statusTone = run.status === "completed" ? "pos" : run.status === "failed" ? "neg" : "live";
   return (
     <>
-      <p className="muted">
-        <Link href="/">← New backtest</Link>
-      </p>
-      <h1>
-        {s.name} · {s.ticker}
-      </h1>
-      <p className="lede">
-        {s.start_date} to {s.end_date} · buy RSI({s.entry.period}) &lt; {s.entry.threshold}, sell
-        RSI({s.exit.period}) &gt; {s.exit.threshold}
-      </p>
+      <Link href="/" className="back">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M19 12H5M11 6l-6 6 6 6" />
+        </svg>
+        New backtest
+      </Link>
+
+      <header className="run-head">
+        <span className="avatar avatar-lg" aria-hidden="true">
+          {s.ticker.replace(/\..*$/, "").slice(0, 2)}
+        </span>
+        <div className="run-title">
+          <h1>
+            {s.name} <span className="ticker-chip num">{s.ticker}</span>
+          </h1>
+          <p className="run-meta">
+            <span className="num">
+              {s.start_date} → {s.end_date}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              buy RSI({s.entry.period}) &lt; {s.entry.threshold}, sell RSI({s.exit.period}) &gt;{" "}
+              {s.exit.threshold}
+            </span>
+          </p>
+        </div>
+        <span className={`status-badge ${statusTone}`}>
+          <i aria-hidden="true" />
+          {STATUS_TEXT[run.status]}
+        </span>
+      </header>
 
       {run.status !== "completed" && (
         <section className="card" aria-live="polite">
-          <h2 data-testid="run-status">{STATUS_TEXT[run.status]}</h2>
+          <div className="card-head">
+            <h2 data-testid="run-status">{STATUS_TEXT[run.status]}</h2>
+            {run.status !== "failed" && <span className="num muted-sm">{run.progress}%</span>}
+          </div>
           {run.status === "failed" ? (
             <div className="error" role="alert">
               {run.error ?? "The backtest failed"}
@@ -95,7 +120,7 @@ export function RunView({ id }: { id: string }) {
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <span style={{ width: `${Math.max(run.progress, 5)}%` }} />
+              <span style={{ transform: `scaleX(${Math.max(run.progress, 5) / 100})` }} />
             </div>
           )}
         </section>
@@ -106,55 +131,111 @@ export function RunView({ id }: { id: string }) {
   );
 }
 
+function daysBetween(a: string, b: string | null): number | null {
+  if (!b) return null;
+  return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+}
+
 function Results({ run }: { run: Run }) {
   const r = run.result!;
   const m = r.metrics;
-  const tone = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : undefined);
-  const metrics: { label: string; value: string; className?: string }[] = [
-    { label: "Total return", value: pct(m.total_return_pct), className: tone(m.total_return_pct) },
-    {
-      label: "Buy & hold",
-      value: pct(m.benchmark_total_return_pct),
-      className: tone(m.benchmark_total_return_pct),
-    },
-    { label: "CAGR", value: pct(m.cagr_pct) },
-    { label: "Sharpe", value: num(m.sharpe) },
-    { label: "Max drawdown", value: pct(-m.max_drawdown_pct), className: "neg" },
+  const tone = (v: number | null) =>
+    v === null ? undefined : v > 0 ? "pos" : v < 0 ? "neg" : undefined;
+  const gap = m.total_return_pct - m.benchmark_total_return_pct;
+  const verdict =
+    gap > 0
+      ? `Beat buy & hold by ${gap.toFixed(1)} pts`
+      : gap < 0
+        ? `Trailed buy & hold by ${Math.abs(gap).toFixed(1)} pts`
+        : "Matched buy & hold";
+  const stats: { label: string; value: string; className?: string }[] = [
+    { label: "CAGR", value: pct(m.cagr_pct, 1) },
+    { label: "Sharpe ratio", value: num(m.sharpe) },
+    { label: "Max drawdown", value: pct(-m.max_drawdown_pct, 1), className: "neg" },
     { label: "Trades", value: String(m.num_trades) },
-    { label: "Win rate", value: m.win_rate_pct === null ? "—" : `${m.win_rate_pct.toFixed(0)}%` },
-    { label: "Time in market", value: `${m.exposure_pct.toFixed(0)}%` },
+    { label: "Win rate", value: m.win_rate_pct === null ? "—" : `${m.win_rate_pct.toFixed(1)}%` },
+    { label: "Time in market", value: `${m.exposure_pct.toFixed(1)}%` },
   ];
 
   return (
     <>
       <section className="card">
-        <h2 data-testid="run-status">Results</h2>
+        <div className="card-head">
+          <h2 data-testid="run-status">Results</h2>
+          <span className={`pill ${tone(gap) ?? ""}`}>{verdict}</span>
+        </div>
         <dl className="metrics" data-testid="metrics">
-          {metrics.map((x) => (
-            <div key={x.label}>
-              <dt>{x.label}</dt>
-              <dd className={x.className}>{x.value}</dd>
+          <div className="lead">
+            <div className="lead-item">
+              <dt>
+                <i className="legend-line strategy" aria-hidden="true" />
+                Total return
+              </dt>
+              <dd className={`num ${tone(m.total_return_pct) ?? ""}`}>
+                {pct(m.total_return_pct, 1)}
+              </dd>
             </div>
-          ))}
+            <div className="lead-item">
+              <dt>
+                <i className="legend-line benchmark" aria-hidden="true" />
+                Buy &amp; hold
+              </dt>
+              <dd className="num">{pct(m.benchmark_total_return_pct, 1)}</dd>
+            </div>
+          </div>
+          <div className="stats">
+            {stats.map((x) => (
+              <div key={x.label} className="stat">
+                <dt>{x.label}</dt>
+                <dd className={`num ${x.className ?? ""}`}>{x.value}</dd>
+              </div>
+            ))}
+          </div>
         </dl>
       </section>
 
       <section className="card">
-        <h2>Equity curve</h2>
-        <EquityChart points={r.equity_curve} />
-        <p className="assumptions">
-          {r.bars} daily bars ({r.start_date} to {r.end_date}),{" "}
-          {r.assumptions.price_adjustment.replaceAll("_", " ")} prices from{" "}
-          {r.assumptions.data_source}. Fills at next bar open; commission{" "}
-          {r.assumptions.commission_bps} bps and slippage {r.assumptions.slippage_bps} bps per fill
-          (total costs {money(m.total_costs)}). RSI warmed up on {r.assumptions.warmup_bars} earlier
-          bars. An open position is valued at the last close, before exit costs. Benchmark: buy and
-          hold from the first open.
-        </p>
+        <div className="card-head">
+          <h2>Equity curve</h2>
+          <div className="legend" aria-hidden="true">
+            <span>
+              <i className="legend-line strategy" />
+              Strategy
+            </span>
+            <span>
+              <i className="legend-line benchmark" />
+              Buy &amp; hold
+            </span>
+            <span>
+              <i className="legend-band" />
+              In position
+            </span>
+          </div>
+        </div>
+        <EquityChart
+          points={r.equity_curve}
+          trades={r.trades}
+          initialCapital={run.strategy.initial_capital}
+        />
+        <details className="assumptions">
+          <summary>Assumptions and data</summary>
+          <p>
+            {r.bars} daily bars ({r.start_date} to {r.end_date}),{" "}
+            {r.assumptions.price_adjustment.replaceAll("_", " ")} prices from{" "}
+            {r.assumptions.data_source}. Fills at next bar open; commission{" "}
+            {r.assumptions.commission_bps} bps and slippage {r.assumptions.slippage_bps} bps per
+            fill (total costs {money(m.total_costs)}). RSI warmed up on {r.assumptions.warmup_bars}{" "}
+            earlier bars. An open position is valued at the last close, before exit costs.
+            Benchmark: buy and hold from the first open.
+          </p>
+        </details>
       </section>
 
       <section className="card">
-        <h2>Trades</h2>
+        <div className="card-head">
+          <h2>Trades</h2>
+          <span className="muted-sm num">{r.trades.length}</span>
+        </div>
         {r.trades.length === 0 ? (
           <p className="muted">No trades: the entry condition never triggered.</p>
         ) : (
@@ -162,25 +243,36 @@ function Results({ run }: { run: Run }) {
             <table>
               <thead>
                 <tr>
-                  <th>Entry</th>
+                  <th className="left">Entry</th>
                   <th>Entry price</th>
-                  <th>Exit</th>
+                  <th className="left">Exit</th>
                   <th>Exit price</th>
+                  <th>Held</th>
                   <th>P&amp;L</th>
                   <th>Return</th>
                 </tr>
               </thead>
-              <tbody>
-                {r.trades.map((t, i) => (
-                  <tr key={i}>
-                    <td>{t.entry_date}</td>
-                    <td>{money(t.entry_price)}</td>
-                    <td>{t.exit_date ?? "open"}</td>
-                    <td>{money(t.exit_price)}</td>
-                    <td className={t.pnl === null ? undefined : tone(t.pnl)}>{money(t.pnl)}</td>
-                    <td>{pct(t.return_pct)}</td>
-                  </tr>
-                ))}
+              <tbody className="num">
+                {r.trades.map((t, i) => {
+                  const held = daysBetween(t.entry_date, t.exit_date);
+                  return (
+                    <tr key={i}>
+                      <td className="left">{t.entry_date}</td>
+                      <td>{money(t.entry_price)}</td>
+                      <td className="left">
+                        {t.exit_date ?? <span className="pill live">Open</span>}
+                      </td>
+                      <td>{money(t.exit_price)}</td>
+                      <td className="muted-cell">{held === null ? "—" : `${held}d`}</td>
+                      <td className={tone(t.pnl)}>{money(t.pnl)}</td>
+                      <td>
+                        <span className={`pill ${tone(t.return_pct) ?? ""}`}>
+                          {pct(t.return_pct, 1)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
