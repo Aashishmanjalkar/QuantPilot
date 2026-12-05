@@ -14,6 +14,7 @@ function setup(overrides: Parameters<typeof fakeQuant>[0] = {}, enqueueFails = f
     quant: fakeQuant(overrides),
     queue: { enqueue },
     corsOrigin: "http://localhost:3000",
+    now: () => new Date("2026-03-31T10:00:00Z"),
   });
   return { app, store, enqueue };
 }
@@ -138,5 +139,72 @@ describe("GET /api/symbols", () => {
     const res = await request(app).get("/api/symbols").query({ q: "tata" });
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe("search_unavailable");
+  });
+});
+
+describe("GET /api/market/bars", () => {
+  const bar = { date: "2026-03-30", open: 1, high: 2, low: 0.5, close: 1.5, volume: 10 };
+
+  it("returns bars for the range ending today, upper-casing the symbol", async () => {
+    const getBars = vi.fn(async () => [bar]);
+    const { app } = setup({ getBars });
+    const res = await request(app)
+      .get("/api/market/bars")
+      .query({ symbol: " ^nsei ", range: "1M" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      symbol: "^NSEI",
+      range: "1M",
+      start: "2026-02-28",
+      end: "2026-03-31",
+      bars: [bar],
+    });
+    expect(res.headers["cache-control"]).toBe("public, max-age=300");
+    expect(getBars).toHaveBeenCalledWith("^NSEI", "2026-02-28", "2026-03-31");
+  });
+
+  it("defaults to one year", async () => {
+    const getBars = vi.fn(async () => []);
+    const { app } = setup({ getBars });
+    const res = await request(app).get("/api/market/bars").query({ symbol: "TCS.NS" });
+    expect(res.status).toBe(200);
+    expect(getBars).toHaveBeenCalledWith("TCS.NS", "2025-03-31", "2026-03-31");
+  });
+
+  it.each([{}, { symbol: "" }, { symbol: "a b" }, { symbol: "^^X" }, { symbol: "X", range: "2Y" }])(
+    "rejects an invalid query %o",
+    async (query) => {
+      const getBars = vi.fn(async () => []);
+      const { app } = setup({ getBars });
+      const res = await request(app).get("/api/market/bars").query(query);
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe("validation_error");
+      expect(getBars).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns 404 when the provider has no data for the symbol", async () => {
+    const { app } = setup({
+      getBars: async () => {
+        throw new QuantError("no price data for NOSUCH", 422, "no_data", false);
+      },
+    });
+    const res = await request(app).get("/api/market/bars").query({ symbol: "NOSUCH" });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toEqual({
+      code: "no_data",
+      message: "No price data for NOSUCH in this range",
+    });
+  });
+
+  it("returns 503 when market data is unavailable", async () => {
+    const { app } = setup({
+      getBars: async () => {
+        throw new QuantError("Quant service is unavailable", null, "quant_unavailable", true);
+      },
+    });
+    const res = await request(app).get("/api/market/bars").query({ symbol: "TCS.NS" });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe("market_data_unavailable");
   });
 });

@@ -53,6 +53,10 @@ class Costs(_Model):
     )
 
 
+# Yahoo-style ticker; an index ticker starts with "^" (e.g. ^NSEI for Nifty 50).
+TICKER_PATTERN = r"^\^?[A-Z0-9][A-Z0-9.\-^]{0,19}$"
+
+
 class Strategy(_Model):
     """A long-only single-ticker strategy driven by RSI entry/exit conditions."""
 
@@ -61,8 +65,8 @@ class Strategy(_Model):
     ticker: str = Field(
         min_length=1,
         max_length=20,
-        pattern=r"^[A-Z0-9][A-Z0-9.\-^]{0,19}$",
-        description="Upper-case ticker, e.g. AAPL or RELIANCE.NS.",
+        pattern=TICKER_PATTERN,
+        description="Upper-case ticker, e.g. AAPL, RELIANCE.NS or ^NSEI.",
     )
     start_date: dt.date
     end_date: dt.date
@@ -104,6 +108,14 @@ class PriceBar(_Model):
     low: float
     close: float
     volume: float
+
+
+class PriceHistory(_Model):
+    """Daily bars for one ticker, for charts. Served by GET /bars."""
+
+    ticker: str
+    data_source: str
+    bars: list[PriceBar]
 
 
 class RsiSeries(_Model):

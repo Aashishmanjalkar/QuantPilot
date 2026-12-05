@@ -68,10 +68,10 @@ export const strategySchema = z
     start_date: z.string().date(),
     ticker: z
       .string()
-      .regex(new RegExp("^[A-Z0-9][A-Z0-9.\\-^]{0,19}$"))
+      .regex(new RegExp("^\\^?[A-Z0-9][A-Z0-9.\\-^]{0,19}$"))
       .min(1)
       .max(20)
-      .describe("Upper-case ticker, e.g. AAPL or RELIANCE.NS."),
+      .describe("Upper-case ticker, e.g. AAPL, RELIANCE.NS or ^NSEI."),
   })
   .strict()
   .describe("A long-only single-ticker strategy driven by RSI entry/exit conditions.");

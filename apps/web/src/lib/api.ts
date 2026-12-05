@@ -96,6 +96,46 @@ export async function searchSymbols(query: string, signal?: AbortSignal): Promis
   return (await parseResponse(res, symbolSearchSchema)).results;
 }
 
+export const CHART_RANGES = ["1M", "3M", "6M", "1Y", "5Y"] as const;
+export type ChartRange = (typeof CHART_RANGES)[number];
+
+const marketBarSchema = z.object({
+  date: z.string(),
+  open: z.number(),
+  high: z.number(),
+  low: z.number(),
+  close: z.number(),
+  volume: z.number(),
+});
+export type MarketBar = z.infer<typeof marketBarSchema>;
+const marketBarsSchema = z.object({
+  symbol: z.string(),
+  range: z.enum(CHART_RANGES),
+  start: z.string(),
+  end: z.string(),
+  bars: z.array(marketBarSchema),
+});
+export type MarketBars = z.infer<typeof marketBarsSchema>;
+
+/** Daily bars for `symbol` over the chart range ending today. */
+export async function getMarketBars(
+  symbol: string,
+  range: ChartRange,
+  signal?: AbortSignal,
+): Promise<MarketBars> {
+  const url = new URL(`${API_URL}/api/market/bars`);
+  url.searchParams.set("symbol", symbol);
+  url.searchParams.set("range", range);
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new ApiError({ code: "network_error", message: "Cannot reach the QuantPilot API" });
+  }
+  return parseResponse(res, marketBarsSchema);
+}
+
 const socketMessage = z.object({ type: z.literal("run"), run: runSchema });
 
 /** Subscribes to run updates. Returns an unsubscribe function. */

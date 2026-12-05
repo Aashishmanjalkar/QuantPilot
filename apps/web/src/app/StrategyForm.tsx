@@ -75,7 +75,7 @@ const SECTIONS: { legend: string; note: string; inputs: InputSpec[] }[] = [
   },
 ];
 
-const POPULAR_TICKERS = ["AAPL", "MSFT", "NVDA", "SPY", "RELIANCE.NS", "TCS.NS"];
+const POPULAR_TICKERS = ["^NSEI", "RELIANCE.NS", "TCS.NS", "AAPL", "MSFT", "SPY"];
 
 function years(start: string, end: string): string {
   const ms = Date.parse(end) - Date.parse(start);
@@ -84,9 +84,11 @@ function years(start: string, end: string): string {
   return y >= 1 ? `${y.toFixed(1)} years` : `${Math.round(y * 12)} months`;
 }
 
-export function StrategyForm() {
+export function StrategyForm({ initialTicker }: { initialTicker?: string }) {
   const router = useRouter();
-  const [values, setValues] = useState<StrategyFormValues>(defaultFormValues);
+  const [values, setValues] = useState<StrategyFormValues>(() =>
+    initialTicker ? { ...defaultFormValues, ticker: initialTicker } : defaultFormValues,
+  );
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // The picked instrument, kept only while the ticker field still holds its symbol.

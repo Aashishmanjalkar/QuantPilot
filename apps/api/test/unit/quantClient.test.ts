@@ -93,4 +93,33 @@ describe("quant client", () => {
       code: "quant_bad_response",
     });
   });
+
+  it("fetches bars for an encoded index ticker and validates them", async () => {
+    const bar = { date: "2024-01-02", open: 1, high: 2, low: 0.5, close: 1.5, volume: 0 };
+    const client = createQuantClient(
+      await stub(200, { ticker: "^NSEI", data_source: "fixture", bars: [bar] }),
+      5000,
+    );
+    await expect(client.getBars("^NSEI", "2024-01-01", "2024-01-31")).resolves.toEqual([bar]);
+    expect(lastUrl).toBe("/bars?ticker=%5ENSEI&start=2024-01-01&end=2024-01-31");
+  });
+
+  it("keeps the quant error code when bars are missing", async () => {
+    const client = createQuantClient(
+      await stub(422, { error: { code: "no_data", message: "no price data for X" } }),
+      5000,
+    );
+    await expect(client.getBars("X", "2024-01-01", "2024-01-31")).rejects.toMatchObject({
+      status: 422,
+      code: "no_data",
+      retryable: false,
+    });
+  });
+
+  it("rejects a malformed bars response", async () => {
+    const client = createQuantClient(await stub(200, { bars: [{ date: "x" }] }), 5000);
+    await expect(client.getBars("X", "2024-01-01", "2024-01-31")).rejects.toMatchObject({
+      code: "quant_bad_response",
+    });
+  });
 });

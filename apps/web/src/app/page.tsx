@@ -1,17 +1,14 @@
-import { StrategyForm } from "./StrategyForm";
+import { HOME_SYMBOL } from "@/lib/market";
+import { MarketHome } from "./MarketHome";
 
-export default function HomePage() {
-  return (
-    <>
-      <header className="page-head">
-        <h1>Backtest an RSI strategy</h1>
-        <p className="lede">
-          Pick a ticker and the RSI levels to buy and sell at. QuantPilot replays the rules on daily
-          prices, fills each order at the next day&apos;s open after costs, and compares the result
-          with buying and holding.
-        </p>
-      </header>
-      <StrategyForm />
-    </>
-  );
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ symbol?: string | string[] }>;
+}) {
+  const { symbol } = await searchParams;
+  const picked = typeof symbol === "string" ? symbol.trim().toUpperCase() : "";
+  // key: a new symbol starts with fresh chart state (range, loading).
+  const shown = picked || HOME_SYMBOL;
+  return <MarketHome key={shown} symbol={shown} />;
 }

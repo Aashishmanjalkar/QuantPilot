@@ -20,7 +20,7 @@ async function fillStrategy(
 }
 
 test("QP-E2E-001 submit an RSI strategy and see results", async ({ page, request }) => {
-  await page.goto("/");
+  await page.goto("/strategies/rsi");
   await expect(page.getByTestId("disclaimer")).toContainText("not investment advice");
   await fillStrategy(page);
   await page.getByRole("button", { name: "Run backtest" }).click();
@@ -32,7 +32,8 @@ test("QP-E2E-001 submit an RSI strategy and see results", async ({ page, request
   await expect(metrics).toContainText("Total return");
   await expect(metrics).toContainText("Buy & hold");
   await expect(page.getByTestId("equity-chart").locator("svg path.recharts-curve")).toHaveCount(2);
-  await expect(page.getByRole("table")).toBeVisible();
+  // The price chart lays out its canvas in a <table> too; target the trades table.
+  await expect(page.getByRole("table").filter({ hasText: "Entry price" })).toBeVisible();
   await expect(page.getByTestId("disclaimer")).toBeVisible();
 
   // Side effect: the run is persisted as completed with a result.
@@ -48,18 +49,42 @@ test("QP-E2E-001 submit an RSI strategy and see results", async ({ page, request
 test("QP-E2E-002 an invalid strategy shows field errors and stays on the form", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/strategies/rsi");
   await fillStrategy(page, { endDate: "2021-01-01" });
   await page.getByRole("button", { name: "Run backtest" }).click();
   const alert = page.locator(".error[role=alert]");
   await expect(alert).toContainText("end_date must be after start_date");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/strategies\/rsi$/);
 });
 
 test("QP-E2E-003 an unknown ticker shows a failed run with the reason", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/strategies/rsi");
   await fillStrategy(page, { ticker: "NOSUCH" });
   await page.getByRole("button", { name: "Run backtest" }).click();
   await expect(page.getByTestId("run-status")).toHaveText("Failed", { timeout: 30_000 });
   await expect(page.locator(".error[role=alert]")).toContainText("no price data for NOSUCH");
+});
+
+test("QP-E2E-004 home shows the market chart and opens the RSI strategy for it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Market summary" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nifty 50" })).toBeVisible();
+  await expect(page.getByRole("search")).toBeVisible();
+
+  // The fixture stack has no index data, so only the strategy hand-off is asserted
+  // here; the chart's data path is covered by quant and API tests.
+  await page.getByTestId("strategy-rsi").click();
+  await expect(page).toHaveURL(/\/strategies\/rsi\?ticker=%5ENSEI$/);
+  await expect(page.locator('input[name="ticker"]')).toHaveValue("^NSEI");
+});
+
+test("QP-E2E-005 searching a ticker opens its chart", async ({ page }) => {
+  await page.goto("/");
+  const search = page.getByRole("combobox", { name: "Search stocks and indices" });
+  await search.fill("DEMO");
+  await page.getByRole("option", { name: /DEMO/ }).click();
+  await expect(page).toHaveURL(/\/\?symbol=DEMO$/);
+  await expect(page.getByRole("heading", { name: /DEMO/ })).toBeVisible();
 });
