@@ -211,3 +211,34 @@ def test_warmup_makes_rsi_available_on_the_first_window_bar() -> None:
     )
     result = run_backtest(s, hand_bars(), data_source="test")
     assert result.trades[0].entry_date == DATES[3].date()
+
+
+def test_price_bars_are_the_window_bars_only() -> None:
+    bars = hand_bars()
+    result = run_backtest(strategy(start_date=dt.date(2024, 1, 3)), bars, data_source="hand")
+    # 2024-01-01 and 01-02 are warm-up: indicators only, not charted.
+    assert [b.date for b in result.price_bars] == [d.date() for d in DATES[2:]]
+    first = result.price_bars[0]
+    assert (first.open, first.high, first.low, first.close, first.volume) == (
+        8.5,
+        8.5,
+        8.0,
+        8.0,
+        1000.0,
+    )
+
+
+def test_rsi_series_match_the_signals_rsi_over_the_window() -> None:
+    # Entry and exit share period 2: one series. Window starts at idx2 (RSI 0, see top).
+    result = run_backtest(strategy(start_date=dt.date(2024, 1, 3)), hand_bars(), data_source="hand")
+    assert [s.period for s in result.rsi] == [2]
+    assert result.rsi[0].values == pytest.approx([0.0, 50.0, 75.0, 87.5, 43.75])
+
+
+def test_rsi_is_null_until_defined_and_one_series_per_period() -> None:
+    s = strategy(exit=RsiCondition(period=3, operator="above", threshold=80))
+    result = run_backtest(s, hand_bars(), data_source="hand")
+    assert [x.period for x in result.rsi] == [2, 3]
+    assert result.rsi[0].values[:2] == [None, None]
+    assert result.rsi[1].values[:3] == [None, None, None]
+    assert len(result.rsi[1].values) == len(result.price_bars)

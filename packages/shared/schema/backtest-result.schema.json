@@ -149,6 +149,77 @@
       "title": "Metrics",
       "type": "object"
     },
+    "PriceBar": {
+      "additionalProperties": false,
+      "description": "One daily OHLCV bar of the backtest window, as the engine saw it.",
+      "properties": {
+        "close": {
+          "title": "Close",
+          "type": "number"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "high": {
+          "title": "High",
+          "type": "number"
+        },
+        "low": {
+          "title": "Low",
+          "type": "number"
+        },
+        "open": {
+          "title": "Open",
+          "type": "number"
+        },
+        "volume": {
+          "title": "Volume",
+          "type": "number"
+        }
+      },
+      "required": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "title": "PriceBar",
+      "type": "object"
+    },
+    "RsiSeries": {
+      "additionalProperties": false,
+      "description": "RSI the strategy's signals used, one value per price bar (null before it is defined).",
+      "properties": {
+        "period": {
+          "title": "Period",
+          "type": "integer"
+        },
+        "values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "period",
+        "values"
+      ],
+      "title": "RsiSeries",
+      "type": "object"
+    },
     "Trade": {
       "additionalProperties": false,
       "properties": {
@@ -249,6 +320,22 @@
     },
     "metrics": {
       "$ref": "#/$defs/Metrics"
+    },
+    "price_bars": {
+      "description": "Daily OHLCV bars of the window; empty in results stored before it existed.",
+      "items": {
+        "$ref": "#/$defs/PriceBar"
+      },
+      "title": "Price Bars",
+      "type": "array"
+    },
+    "rsi": {
+      "description": "One series per distinct entry/exit RSI period, aligned with price_bars.",
+      "items": {
+        "$ref": "#/$defs/RsiSeries"
+      },
+      "title": "Rsi",
+      "type": "array"
     },
     "schema_version": {
       "const": 1,
