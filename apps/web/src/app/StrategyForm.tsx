@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ApiError, createBacktest, type ApiErrorBody } from "@/lib/api";
+import { ApiError, createBacktest, type ApiErrorBody, type SymbolMatch } from "@/lib/api";
 import {
   defaultFormValues,
   fieldLabel,
@@ -10,6 +10,7 @@ import {
   type StrategyFormValues,
 } from "@/lib/strategyForm";
 import { RsiPreview } from "./RsiPreview";
+import { TickerSearch } from "./TickerSearch";
 
 type Field = keyof StrategyFormValues;
 
@@ -88,6 +89,8 @@ export function StrategyForm() {
   const [values, setValues] = useState<StrategyFormValues>(defaultFormValues);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // The picked instrument, kept only while the ticker field still holds its symbol.
+  const [instrument, setInstrument] = useState<SymbolMatch | null>(null);
 
   const set = (field: Field, value: string) => setValues((v) => ({ ...v, [field]: value }));
 
@@ -107,6 +110,7 @@ export function StrategyForm() {
   }
 
   const ticker = values.ticker.trim().toUpperCase();
+  const company = instrument?.symbol === ticker ? instrument : null;
   const capital = Number(values.initialCapital);
   const roundTrip = 2 * (Number(values.commissionBps) + Number(values.slippageBps));
 
@@ -134,20 +138,38 @@ export function StrategyForm() {
             <div className="form-grid">
               {section.inputs.map((input) => (
                 <div key={input.field} className={`field span-${input.span}`}>
-                  <label>
-                    <span className="field-label">{input.label}</span>
-                    <span className="field-control">
-                      <input
-                        name={input.field}
-                        type={input.type}
-                        step={input.step}
-                        value={values[input.field]}
-                        onChange={(e) => set(input.field, e.target.value)}
-                        className={input.field === "ticker" ? "mono-input" : undefined}
+                  {input.field === "ticker" ? (
+                    <div className="field-stack">
+                      <label className="field-label" htmlFor="ticker-input">
+                        {input.label}
+                      </label>
+                      <TickerSearch
+                        inputId="ticker-input"
+                        value={values.ticker}
+                        onChange={(t) => set("ticker", t)}
+                        onSelect={setInstrument}
                       />
-                      {input.suffix && <span className="suffix">{input.suffix}</span>}
-                    </span>
-                  </label>
+                    </div>
+                  ) : (
+                    <label>
+                      <span className="field-label">{input.label}</span>
+                      <span className="field-control">
+                        <input
+                          name={input.field}
+                          type={input.type}
+                          step={input.step}
+                          value={values[input.field]}
+                          onChange={(e) => set(input.field, e.target.value)}
+                        />
+                        {input.suffix && <span className="suffix">{input.suffix}</span>}
+                      </span>
+                    </label>
+                  )}
+                  {input.field === "ticker" && company && (
+                    <p className="field-hint">
+                      {company.name} · {company.exchange}
+                    </p>
+                  )}
                   {input.field === "ticker" && (
                     <div className="chips" aria-label="Popular tickers">
                       {POPULAR_TICKERS.map((t) => (
@@ -187,7 +209,9 @@ export function StrategyForm() {
           </span>
           <div>
             <div className="preview-ticker num">{ticker || "Ticker"}</div>
-            <div className="muted-sm">{values.name.trim() || "Untitled strategy"}</div>
+            <div className="muted-sm">
+              {company?.name ?? (values.name.trim() || "Untitled strategy")}
+            </div>
           </div>
         </div>
         <RsiPreview entry={Number(values.entryBelow)} exit={Number(values.exitAbove)} />

@@ -11,16 +11,41 @@ import datetime as dt
 import io
 import json
 import logging
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
 import pandas as pd
 import psycopg
+from pydantic import BaseModel
 
 log = logging.getLogger(__name__)
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
+
+# Same shape the strategy schema accepts for `ticker`; matches outside it are dropped.
+TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9.\-^]{0,19}$")
+SEARCHABLE_TYPES = {"equity", "etf", "index"}
+EXCHANGE_NAMES = {
+    "NSI": "NSE",
+    "BSE": "BSE",
+    "NMS": "NASDAQ",
+    "NGM": "NASDAQ",
+    "NCM": "NASDAQ",
+    "NYQ": "NYSE",
+    "ASE": "NYSE American",
+    "PCX": "NYSE Arca",
+    "BTS": "Cboe",
+    "LSE": "LSE",
+}
+
+
+class SymbolMatch(BaseModel):
+    symbol: str
+    name: str
+    exchange: str
+    type: str
 
 
 class DataError(Exception):
@@ -36,6 +61,10 @@ class DataProvider(Protocol):
 
     def get_daily_bars(self, ticker: str, start: dt.date, end: dt.date) -> pd.DataFrame:
         """Daily bars with start <= date <= end."""
+        ...
+
+    def search_symbols(self, query: str, limit: int) -> list[SymbolMatch]:
+        """Tickers whose symbol or company name matches `query`, best match first."""
         ...
 
 
@@ -84,6 +113,15 @@ class FixtureProvider:
         df = df.loc[(df.index >= pd.Timestamp(start)) & (df.index <= pd.Timestamp(end))]
         return validate_bars(df, ticker)
 
+    def search_symbols(self, query: str, limit: int) -> list[SymbolMatch]:
+        q = query.strip().upper()
+        symbols = sorted(p.stem for p in self._dir.glob("*.csv") if q in p.stem.upper())
+        symbols.sort(key=lambda s: not s.startswith(q))
+        return [
+            SymbolMatch(symbol=s, name=f"{s} (fixture)", exchange="Fixture", type="equity")
+            for s in symbols[:limit]
+        ]
+
 
 class YFinanceProvider:
     name = "yfinance"
@@ -118,6 +156,44 @@ class YFinanceProvider:
             raw.index = raw.index.tz_localize(None)
         return validate_bars(raw, ticker)
 
+    def search_symbols(self, query: str, limit: int) -> list[SymbolMatch]:
+        import yfinance as yf
+
+        try:
+            # Lookup returns far more matches than yf.Search (which stops at ~5).
+            found = yf.Lookup(query, timeout=10, raise_errors=True).get_all(count=limit * 2)
+        except Exception as exc:
+            log.warning("yfinance symbol search failed: %s", type(exc).__name__)
+            raise DataProviderError("symbol search failed") from exc
+        return parse_lookup(found, limit)
+
+
+def parse_lookup(found: pd.DataFrame | None, limit: int) -> list[SymbolMatch]:
+    """Turns a yfinance Lookup frame (indexed by symbol) into validated matches."""
+    if found is None or found.empty:
+        return []
+    matches: list[SymbolMatch] = []
+    seen: set[str] = set()
+    for symbol, row in found.iterrows():
+        sym = str(symbol).strip().upper()
+        kind = str(row.get("quoteType", "")).lower()
+        if sym in seen or kind not in SEARCHABLE_TYPES or not TICKER_PATTERN.match(sym):
+            continue
+        name = row.get("shortName")
+        exchange = str(row.get("exchange", "") or "")
+        matches.append(
+            SymbolMatch(
+                symbol=sym,
+                name=str(name).strip() if isinstance(name, str) and name.strip() else sym,
+                exchange=EXCHANGE_NAMES.get(exchange, exchange),
+                type=kind,
+            )
+        )
+        seen.add(sym)
+        if len(matches) >= limit:
+            break
+    return matches
+
 
 def _utc_today() -> dt.date:
     return dt.datetime.now(dt.UTC).date()
@@ -148,6 +224,9 @@ class CachingProvider:
         bars = self._inner.get_daily_bars(ticker, start, end)
         self._cache.put(key, bars)
         return bars
+
+    def search_symbols(self, query: str, limit: int) -> list[SymbolMatch]:
+        return self._inner.search_symbols(query, limit)
 
 
 class MemoryBarCache:

@@ -101,6 +101,9 @@ export function fakeQuant(overrides: Partial<QuantClient> = {}): QuantClient {
     async backtest() {
       return sampleResult;
     },
+    async searchSymbols() {
+      return [];
+    },
     ...overrides,
   };
 }

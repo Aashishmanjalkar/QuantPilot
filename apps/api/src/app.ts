@@ -11,10 +11,14 @@ export interface AppDeps {
   store: RunStore;
   quant: QuantClient;
   queue: Enqueuer;
-  corsOrigin: string;
+  corsOrigin: string | string[];
 }
 
 const createBody = z.object({ strategy: z.unknown() }).strict();
+const symbolQuery = z.object({
+  q: z.string().trim().min(1).max(50),
+  limit: z.coerce.number().int().min(1).max(25).default(10),
+});
 
 export function createApp(deps: AppDeps): Express {
   const app = express();
@@ -55,6 +59,20 @@ export function createApp(deps: AppDeps): Express {
       throw new HttpError(503, "queue_unavailable", "Could not queue the backtest");
     }
     res.status(202).location(`/api/backtests/${run.id}`).json(run);
+  });
+
+  app.get("/api/symbols", async (req, res) => {
+    const query = symbolQuery.safeParse(req.query);
+    if (!query.success) {
+      throw new HttpError(422, "validation_error", "Query is invalid", zodDetails(query.error));
+    }
+    let results;
+    try {
+      results = await deps.quant.searchSymbols(query.data.q, query.data.limit);
+    } catch {
+      throw new HttpError(503, "search_unavailable", "Symbol search is unavailable");
+    }
+    res.set("cache-control", "public, max-age=300").json({ results });
   });
 
   app.get("/api/backtests/:id", async (req, res) => {

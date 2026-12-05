@@ -18,8 +18,11 @@ function closeServer(): Promise<void> {
   });
 }
 
+let lastUrl: string | undefined;
+
 function stub(status: number, body: unknown, delayMs = 0): Promise<string> {
-  const s = createServer((_req, res) => {
+  const s = createServer((req, res) => {
+    lastUrl = req.url;
     setTimeout(() => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
@@ -74,6 +77,20 @@ describe("quant client", () => {
     await expect(client.backtest(strategy)).rejects.toMatchObject({
       code: "quant_timeout",
       retryable: true,
+    });
+  });
+
+  it("searches symbols with an encoded query and validates the results", async () => {
+    const match = { symbol: "TATASTEEL.NS", name: "TATA STEEL", exchange: "NSE", type: "equity" };
+    const client = createQuantClient(await stub(200, { results: [match] }), 5000);
+    await expect(client.searchSymbols("tata steel", 5)).resolves.toEqual([match]);
+    expect(lastUrl).toBe("/symbols/search?q=tata+steel&limit=5");
+  });
+
+  it("rejects a malformed symbol search response", async () => {
+    const client = createQuantClient(await stub(200, { results: [{ symbol: 1 }] }), 5000);
+    await expect(client.searchSymbols("tata", 5)).rejects.toMatchObject({
+      code: "quant_bad_response",
     });
   });
 });

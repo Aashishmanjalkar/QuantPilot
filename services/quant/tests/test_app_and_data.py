@@ -17,6 +17,7 @@ from quant.data import (
     DataProviderError,
     FixtureProvider,
     MemoryBarCache,
+    parse_lookup,
     validate_bars,
 )
 from quant.schema import BacktestResult
@@ -220,3 +221,46 @@ def test_yfinance_network_failure_is_provider_error(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(yf, "Ticker", FakeTicker)
     with pytest.raises(DataProviderError):
         YFinanceProvider().get_daily_bars("AAPL", dt.date(2022, 1, 1), dt.date(2022, 2, 1))
+
+
+def test_symbol_search_matches_fixture_tickers(client: TestClient) -> None:
+    res = client.get("/symbols/search", params={"q": "dem"})
+    assert res.status_code == 200
+    assert res.json()["results"] == [
+        {"symbol": "DEMO", "name": "DEMO (fixture)", "exchange": "Fixture", "type": "equity"}
+    ]
+
+
+def test_symbol_search_with_no_match_is_empty(client: TestClient) -> None:
+    res = client.get("/symbols/search", params={"q": "zzz"})
+    assert res.status_code == 200
+    assert res.json() == {"results": []}
+
+
+@pytest.mark.parametrize("params", [{}, {"q": ""}, {"q": "x" * 51}, {"q": "a", "limit": 0}])
+def test_symbol_search_rejects_bad_query(client: TestClient, params: dict[str, Any]) -> None:
+    res = client.get("/symbols/search", params=params)
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "validation_error"
+
+
+def test_parse_lookup_keeps_tradeable_valid_symbols_in_order() -> None:
+    found = pd.DataFrame(
+        {
+            "exchange": ["NSI", "BSE", "NSI", "NSI", "NMS"],
+            "quoteType": ["equity", "equity", "mutualfund", "equity", "etf"],
+            "shortName": ["TATA STEEL LIMITED", None, "Some fund", "Bad", "QQQ Trust"],
+        },
+        index=pd.Index(["TATASTEEL.NS", "TATASTEEL.BO", "0P0000X.BO", "bad symbol", "QQQ"]),
+    )
+    matches = parse_lookup(found, limit=2)
+    assert [m.model_dump() for m in matches] == [
+        {
+            "symbol": "TATASTEEL.NS",
+            "name": "TATA STEEL LIMITED",
+            "exchange": "NSE",
+            "type": "equity",
+        },
+        {"symbol": "TATASTEEL.BO", "name": "TATASTEEL.BO", "exchange": "BSE", "type": "equity"},
+    ]
+    assert parse_lookup(None, 5) == []

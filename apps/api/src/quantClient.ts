@@ -28,21 +28,26 @@ export class QuantError extends Error {
   }
 }
 
+export const symbolMatchSchema = z.object({
+  symbol: z.string(),
+  name: z.string(),
+  exchange: z.string(),
+  type: z.string(),
+});
+export type SymbolMatch = z.infer<typeof symbolMatchSchema>;
+const symbolSearchSchema = z.object({ results: z.array(symbolMatchSchema) });
+
 export interface QuantClient {
   validate(strategy: unknown): Promise<Strategy>;
   backtest(strategy: Strategy): Promise<BacktestResult>;
+  searchSymbols(query: string, limit: number): Promise<SymbolMatch[]>;
 }
 
 export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClient {
-  async function post(path: string, body: unknown, timeout: number): Promise<unknown> {
+  async function request(url: URL, init: RequestInit, timeout: number): Promise<unknown> {
     let res: Response;
     try {
-      res = await fetch(new URL(path, baseUrl), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeout),
-      });
+      res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeout) });
     } catch (err) {
       const timedOut = err instanceof Error && err.name === "TimeoutError";
       throw new QuantError(
@@ -65,6 +70,18 @@ export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClie
     throw new QuantError(message, res.status, code, retryable, parsed.data?.error.details);
   }
 
+  function post(path: string, body: unknown, timeout: number): Promise<unknown> {
+    return request(
+      new URL(path, baseUrl),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      timeout,
+    );
+  }
+
   return {
     async validate(strategy) {
       const json = await post("/strategies/validate", strategy, Math.min(timeoutMs, 10_000));
@@ -73,6 +90,13 @@ export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClie
     async backtest(strategy) {
       const json = await post("/backtest", { strategy }, timeoutMs);
       return parseOrThrow(backtestResultSchema, json, "backtest result");
+    },
+    async searchSymbols(query, limit) {
+      const url = new URL("/symbols/search", baseUrl);
+      url.searchParams.set("q", query);
+      url.searchParams.set("limit", String(limit));
+      const json = await request(url, { method: "GET" }, Math.min(timeoutMs, 15_000));
+      return parseOrThrow(symbolSearchSchema, json, "symbol search").results;
     },
   };
 }

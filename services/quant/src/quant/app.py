@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import pandas as pd
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,6 +24,7 @@ from quant.data import (
     DataProviderError,
     FixtureProvider,
     PostgresBarCache,
+    SymbolMatch,
     YFinanceProvider,
 )
 from quant.engine import run_backtest
@@ -93,6 +94,16 @@ def create_app(provider: DataProvider | None = None) -> FastAPI:
     @app.post("/strategies/validate")
     def validate_strategy(strategy: Strategy) -> Strategy:
         return strategy
+
+    @app.get("/symbols/search")
+    def search_symbols(
+        q: str = Query(min_length=1, max_length=50),
+        limit: int = Query(default=10, ge=1, le=25),
+    ) -> dict[str, list[SymbolMatch]]:
+        query = q.strip()
+        if not query:
+            return {"results": []}
+        return {"results": data.search_symbols(query, limit)}
 
     @app.post("/backtest")
     def backtest(request: BacktestRequest) -> BacktestResult:

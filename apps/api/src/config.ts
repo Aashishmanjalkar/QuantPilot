@@ -7,7 +7,17 @@ const envSchema = z.object({
   REDIS_URL: z.string().url(),
   QUANT_URL: z.string().url(),
   QUANT_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
-  CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  // Comma-separated list of allowed browser origins.
+  CORS_ORIGIN: z
+    .string()
+    .default("http://localhost:3000,http://127.0.0.1:3000")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().url()).min(1)),
   RUN_WORKER: z
     .enum(["true", "false"])
     .default("true")

@@ -106,3 +106,37 @@ describe("GET /api/backtests/:id", () => {
     expect(res.body.error.code).toBe("not_found");
   });
 });
+
+describe("GET /api/symbols", () => {
+  const match = { symbol: "TATASTEEL.NS", name: "TATA STEEL", exchange: "NSE", type: "equity" };
+
+  it("returns matches from the quant service for a trimmed query", async () => {
+    const searchSymbols = vi.fn(async () => [match]);
+    const { app } = setup({ searchSymbols });
+    const res = await request(app).get("/api/symbols").query({ q: "  tata ", limit: "5" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ results: [match] });
+    expect(searchSymbols).toHaveBeenCalledWith("tata", 5);
+  });
+
+  it.each([{}, { q: "   " }, { q: "x".repeat(51) }, { q: "a", limit: "99" }])(
+    "rejects an invalid query %o",
+    async (query) => {
+      const { app } = setup();
+      const res = await request(app).get("/api/symbols").query(query);
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe("validation_error");
+    },
+  );
+
+  it("returns 503 when the quant service search fails", async () => {
+    const { app } = setup({
+      searchSymbols: async () => {
+        throw new QuantError("symbol search failed", 502, "data_provider_error", true);
+      },
+    });
+    const res = await request(app).get("/api/symbols").query({ q: "tata" });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe("search_unavailable");
+  });
+});
