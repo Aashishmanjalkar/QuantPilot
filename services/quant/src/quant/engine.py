@@ -29,7 +29,9 @@ from quant.schema import (
     BacktestResult,
     EquityPoint,
     Metrics,
+    PriceBar,
     RsiCondition,
+    RsiSeries,
     Strategy,
     Trade,
 )
@@ -62,6 +64,18 @@ def run_backtest(strategy: Strategy, bars: pd.DataFrame, data_source: str) -> Ba
     # Indicators see the warm-up history; everything else sees only the window.
     entry_sig = condition_signal(bars, strategy.entry).to_numpy()[in_window]
     exit_sig = condition_signal(bars, strategy.exit).to_numpy()[in_window]
+    # Charted RSI: computed over warm-up + window like the signals, then cut to the window.
+    periods = sorted({strategy.entry.period, strategy.exit.period})
+    rsi_series = [
+        RsiSeries(
+            period=p,
+            values=[
+                None if math.isnan(v) else float(v)
+                for v in rsi(bars["close"], p).to_numpy()[in_window]
+            ],
+        )
+        for p in periods
+    ]
     bars = bars.loc[in_window]
 
     comm = strategy.costs.commission_bps / 10_000
@@ -70,7 +84,10 @@ def run_backtest(strategy: Strategy, bars: pd.DataFrame, data_source: str) -> Ba
     capital = strategy.initial_capital
 
     opens = bars["open"].to_numpy(dtype=float)
+    highs = bars["high"].to_numpy(dtype=float)
+    lows = bars["low"].to_numpy(dtype=float)
     closes = bars["close"].to_numpy(dtype=float)
+    volumes = bars["volume"].to_numpy(dtype=float)
     dates = [_as_date(d) for d in bars.index]
 
     cash = capital
@@ -149,6 +166,13 @@ def run_backtest(strategy: Strategy, bars: pd.DataFrame, data_source: str) -> Ba
             EquityPoint(date=d, equity=float(e), benchmark=float(b))
             for d, e, b in zip(dates, equity, benchmark, strict=True)
         ],
+        price_bars=[
+            PriceBar(
+                date=d, open=float(o), high=float(h), low=float(lo), close=float(c), volume=float(v)
+            )
+            for d, o, h, lo, c, v in zip(dates, opens, highs, lows, closes, volumes, strict=True)
+        ],
+        rsi=rsi_series,
         assumptions=BacktestAssumptions(
             commission_bps=strategy.costs.commission_bps,
             slippage_bps=strategy.costs.slippage_bps,

@@ -44,6 +44,33 @@ export const backtestResultSchema = z
         win_rate_pct: z.union([z.number(), z.null()]),
       })
       .strict(),
+    price_bars: z
+      .array(
+        z
+          .object({
+            close: z.number(),
+            date: z.string().date(),
+            high: z.number(),
+            low: z.number(),
+            open: z.number(),
+            volume: z.number(),
+          })
+          .strict()
+          .describe("One daily OHLCV bar of the backtest window, as the engine saw it."),
+      )
+      .describe("Daily OHLCV bars of the window; empty in results stored before it existed.")
+      .optional(),
+    rsi: z
+      .array(
+        z
+          .object({ period: z.number().int(), values: z.array(z.union([z.number(), z.null()])) })
+          .strict()
+          .describe(
+            "RSI the strategy's signals used, one value per price bar (null before it is defined).",
+          ),
+      )
+      .describe("One series per distinct entry/exit RSI period, aligned with price_bars.")
+      .optional(),
     schema_version: z.literal(1).default(1),
     start_date: z.string().date(),
     ticker: z.string(),

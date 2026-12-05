@@ -95,6 +95,24 @@ class EquityPoint(_Model):
     benchmark: float
 
 
+class PriceBar(_Model):
+    """One daily OHLCV bar of the backtest window, as the engine saw it."""
+
+    date: dt.date
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+
+class RsiSeries(_Model):
+    """RSI the strategy's signals used, one value per price bar (null before it is defined)."""
+
+    period: int
+    values: list[float | None]
+
+
 class Metrics(_Model):
     total_return_pct: float
     cagr_pct: float
@@ -131,6 +149,14 @@ class BacktestResult(_Model):
     metrics: Metrics
     trades: list[Trade]
     equity_curve: list[EquityPoint]
+    price_bars: list[PriceBar] = Field(
+        default_factory=list,
+        description="Daily OHLCV bars of the window; empty in results stored before it existed.",
+    )
+    rsi: list[RsiSeries] = Field(
+        default_factory=list,
+        description="One series per distinct entry/exit RSI period, aligned with price_bars.",
+    )
     assumptions: BacktestAssumptions
 
 

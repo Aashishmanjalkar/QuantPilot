@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, getBacktest, watchBacktest, type Run } from "@/lib/api";
 import { money, num, pct } from "@/lib/format";
+import { CandleChart } from "./CandleChart";
 import { EquityChart } from "./EquityChart";
 
 const STATUS_TEXT: Record<Run["status"], string> = {
@@ -193,6 +194,32 @@ function Results({ run }: { run: Run }) {
           </div>
         </dl>
       </section>
+
+      {r.price_bars && r.price_bars.length > 0 && (
+        <section className="card">
+          <div className="card-head">
+            <h2>Price and trades</h2>
+            <div className="legend" aria-hidden="true">
+              <span>
+                <i className="legend-dot buy" />
+                Buy
+              </span>
+              <span>
+                <i className="legend-dot sell" />
+                Sell
+              </span>
+            </div>
+          </div>
+          <CandleChart
+            ticker={r.ticker}
+            bars={r.price_bars}
+            trades={r.trades}
+            rsi={r.rsi ?? []}
+            entry={run.strategy.entry}
+            exit={run.strategy.exit}
+          />
+        </section>
+      )}
 
       <section className="card">
         <div className="card-head">
