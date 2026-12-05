@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JetBrains_Mono, Manrope } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SymbolSearch } from "./SymbolSearch";
 import { ThemeToggle } from "./ThemeToggle";
 import "./globals.css";
 
@@ -40,7 +41,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </span>
               QuantPilot
             </Link>
-            <span className="topbar-tag">Strategy backtesting</span>
+            <SymbolSearch />
+            <nav className="topbar-nav" aria-label="Main">
+              <Link href="/">Markets</Link>
+              <Link href="/strategies/rsi">Strategies</Link>
+            </nav>
             <ThemeToggle />
           </div>
         </header>

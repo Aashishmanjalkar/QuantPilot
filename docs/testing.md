@@ -54,6 +54,8 @@ Current IDs (milestone 1):
 | QP-E2E-001 | Submit RSI strategy, see metrics, chart, trades; run persisted | `e2e/tests/backtest.spec.ts` |
 | QP-E2E-002 | Invalid strategy shows field errors, stays on form | same |
 | QP-E2E-003 | Unknown ticker shows a failed run with the reason | same |
+| QP-E2E-004 | Home shows Nifty 50; RSI Strategy opens the form prefilled with `^NSEI` | same |
+| QP-E2E-005 | Top-bar search opens the picked ticker's chart | same |
 
 Retired IDs: none.
 

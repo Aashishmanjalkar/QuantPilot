@@ -16,6 +16,11 @@ interface Props {
   value: string;
   onChange: (ticker: string) => void;
   onSelect: (match: SymbolMatch) => void;
+  /** Form field name; defaults to "ticker". */
+  name?: string;
+  placeholder?: string;
+  /** Accessible name when no visible <label> points at the input. */
+  ariaLabel?: string;
 }
 
 /**
@@ -23,7 +28,15 @@ interface Props {
  * matching listed instruments; picking one fills in its exact Yahoo ticker. A ticker
  * typed by hand is still accepted as-is.
  */
-export function TickerSearch({ inputId, value, onChange, onSelect }: Props) {
+export function TickerSearch({
+  inputId,
+  value,
+  onChange,
+  onSelect,
+  name = "ticker",
+  placeholder = "Search a company or ticker, e.g. Tata",
+  ariaLabel,
+}: Props) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -101,8 +114,9 @@ export function TickerSearch({ inputId, value, onChange, onSelect }: Props) {
       <span className="field-control">
         <input
           id={inputId}
-          name="ticker"
+          name={name}
           type="text"
+          aria-label={ariaLabel}
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
@@ -110,7 +124,7 @@ export function TickerSearch({ inputId, value, onChange, onSelect }: Props) {
           aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Search a company or ticker, e.g. Tata"
+          placeholder={placeholder}
           value={value}
           onChange={(e) => {
             onChange(e.target.value);

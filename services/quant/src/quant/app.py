@@ -28,7 +28,14 @@ from quant.data import (
     YFinanceProvider,
 )
 from quant.engine import run_backtest
-from quant.schema import BacktestRequest, BacktestResult, Strategy
+from quant.schema import (
+    TICKER_PATTERN,
+    BacktestRequest,
+    BacktestResult,
+    PriceBar,
+    PriceHistory,
+    Strategy,
+)
 
 log = logging.getLogger("quant")
 
@@ -52,6 +59,14 @@ def build_provider(settings: Settings) -> DataProvider:
     return inner
 
 
+# Longest span GET /bars serves in one request (about 20 years of daily bars).
+MAX_HISTORY_DAYS = 366 * 20
+
+
+class QueryError(Exception):
+    """Query parameters that are individually valid but inconsistent together."""
+
+
 def warmup_days(period: int) -> dt.timedelta:
     """Calendar days to fetch before start_date so RSI has ~3x period bars of history."""
     return dt.timedelta(days=math.ceil(period * 3 * 7 / 5) + 10)
@@ -69,7 +84,7 @@ def create_app(provider: DataProvider | None = None) -> FastAPI:
     app = FastAPI(title="QuantPilot quant service", version="0.1.0")
 
     @app.exception_handler(RequestValidationError)
-    async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
         details = [
             {
                 "path": ".".join(str(p) for p in err.get("loc", ()) if p != "body"),
@@ -77,7 +92,13 @@ def create_app(provider: DataProvider | None = None) -> FastAPI:
             }
             for err in exc.errors()
         ]
-        return _error(422, "validation_error", "Strategy is invalid", details)
+        is_strategy = request.url.path in ("/strategies/validate", "/backtest")
+        message = "Strategy is invalid" if is_strategy else "Request is invalid"
+        return _error(422, "validation_error", message, details)
+
+    @app.exception_handler(QueryError)
+    async def _query_error(_: Request, exc: QueryError) -> JSONResponse:
+        return _error(422, "validation_error", str(exc))
 
     @app.exception_handler(DataError)
     async def _data_error(_: Request, exc: DataError) -> JSONResponse:
@@ -104,6 +125,33 @@ def create_app(provider: DataProvider | None = None) -> FastAPI:
         if not query:
             return {"results": []}
         return {"results": data.search_symbols(query, limit)}
+
+    @app.get("/bars")
+    def price_history(
+        start: dt.date,
+        end: dt.date,
+        ticker: str = Query(min_length=1, max_length=20, pattern=TICKER_PATTERN),
+    ) -> PriceHistory:
+        if end < start:
+            raise QueryError("end must not be before start")
+        if (end - start).days > MAX_HISTORY_DAYS:
+            raise QueryError(f"range must be at most {MAX_HISTORY_DAYS} days")
+        bars = data.get_daily_bars(ticker, start, end)
+        return PriceHistory(
+            ticker=ticker,
+            data_source=data.name,
+            bars=[
+                PriceBar(
+                    date=ts.date(),
+                    open=row.open,
+                    high=row.high,
+                    low=row.low,
+                    close=row.close,
+                    volume=row.volume,
+                )
+                for ts, row in zip(bars.index, bars.itertuples(index=False), strict=True)
+            ],
+        )
 
     @app.post("/backtest")
     def backtest(request: BacktestRequest) -> BacktestResult:

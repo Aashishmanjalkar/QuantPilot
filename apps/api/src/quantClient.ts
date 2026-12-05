@@ -37,10 +37,27 @@ export const symbolMatchSchema = z.object({
 export type SymbolMatch = z.infer<typeof symbolMatchSchema>;
 const symbolSearchSchema = z.object({ results: z.array(symbolMatchSchema) });
 
+export const priceBarSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  open: z.number(),
+  high: z.number(),
+  low: z.number(),
+  close: z.number(),
+  volume: z.number(),
+});
+export type PriceBar = z.infer<typeof priceBarSchema>;
+const priceHistorySchema = z.object({
+  ticker: z.string(),
+  data_source: z.string(),
+  bars: z.array(priceBarSchema),
+});
+
 export interface QuantClient {
   validate(strategy: unknown): Promise<Strategy>;
   backtest(strategy: Strategy): Promise<BacktestResult>;
   searchSymbols(query: string, limit: number): Promise<SymbolMatch[]>;
+  /** Daily bars with start <= date <= end (YYYY-MM-DD), ascending. */
+  getBars(ticker: string, start: string, end: string): Promise<PriceBar[]>;
 }
 
 export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClient {
@@ -97,6 +114,14 @@ export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClie
       url.searchParams.set("limit", String(limit));
       const json = await request(url, { method: "GET" }, Math.min(timeoutMs, 15_000));
       return parseOrThrow(symbolSearchSchema, json, "symbol search").results;
+    },
+    async getBars(ticker, start, end) {
+      const url = new URL("/bars", baseUrl);
+      url.searchParams.set("ticker", ticker);
+      url.searchParams.set("start", start);
+      url.searchParams.set("end", end);
+      const json = await request(url, { method: "GET" }, Math.min(timeoutMs, 20_000));
+      return parseOrThrow(priceHistorySchema, json, "price history").bars;
     },
   };
 }

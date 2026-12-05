@@ -3,6 +3,7 @@ import cors from "cors";
 import express, { type Express } from "express";
 import { z } from "zod";
 import { errorHandler, HttpError, zodDetails } from "./errors";
+import { marketBarsQuery, rangeDates } from "./market";
 import type { Enqueuer } from "./queue";
 import { QuantError, type QuantClient } from "./quantClient";
 import type { RunStore } from "./store";
@@ -12,6 +13,8 @@ export interface AppDeps {
   quant: QuantClient;
   queue: Enqueuer;
   corsOrigin: string | string[];
+  /** Clock for chart ranges; injectable for tests. */
+  now?: () => Date;
 }
 
 const createBody = z.object({ strategy: z.unknown() }).strict();
@@ -73,6 +76,25 @@ export function createApp(deps: AppDeps): Express {
       throw new HttpError(503, "search_unavailable", "Symbol search is unavailable");
     }
     res.set("cache-control", "public, max-age=300").json({ results });
+  });
+
+  app.get("/api/market/bars", async (req, res) => {
+    const query = marketBarsQuery.safeParse(req.query);
+    if (!query.success) {
+      throw new HttpError(422, "validation_error", "Query is invalid", zodDetails(query.error));
+    }
+    const { symbol, range } = query.data;
+    const { start, end } = rangeDates(range, (deps.now ?? (() => new Date()))());
+    let bars;
+    try {
+      bars = await deps.quant.getBars(symbol, start, end);
+    } catch (err) {
+      if (err instanceof QuantError && err.code === "no_data") {
+        throw new HttpError(404, "no_data", `No price data for ${symbol} in this range`);
+      }
+      throw new HttpError(503, "market_data_unavailable", "Market data is unavailable");
+    }
+    res.set("cache-control", "public, max-age=300").json({ symbol, range, start, end, bars });
   });
 
   app.get("/api/backtests/:id", async (req, res) => {

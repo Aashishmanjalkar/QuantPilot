@@ -104,6 +104,9 @@ export function fakeQuant(overrides: Partial<QuantClient> = {}): QuantClient {
     async searchSymbols() {
       return [];
     },
+    async getBars() {
+      return [];
+    },
     ...overrides,
   };
 }
