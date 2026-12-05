@@ -11,7 +11,7 @@ export interface AppDeps {
   store: RunStore;
   quant: QuantClient;
   queue: Enqueuer;
-  corsOrigin: string;
+  corsOrigin: string | string[];
 }
 
 const createBody = z.object({ strategy: z.unknown() }).strict();
