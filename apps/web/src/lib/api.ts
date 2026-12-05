@@ -72,6 +72,30 @@ export async function getBacktest(id: string): Promise<Run> {
   return parseResponse(res, runSchema);
 }
 
+export const symbolMatchSchema = z.object({
+  symbol: z.string(),
+  name: z.string(),
+  exchange: z.string(),
+  type: z.string(),
+});
+export type SymbolMatch = z.infer<typeof symbolMatchSchema>;
+const symbolSearchSchema = z.object({ results: z.array(symbolMatchSchema) });
+
+/** Instruments whose ticker or company name matches `query`, best match first. */
+export async function searchSymbols(query: string, signal?: AbortSignal): Promise<SymbolMatch[]> {
+  const url = new URL(`${API_URL}/api/symbols`);
+  url.searchParams.set("q", query);
+  url.searchParams.set("limit", "10");
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new ApiError({ code: "network_error", message: "Cannot reach the QuantPilot API" });
+  }
+  return (await parseResponse(res, symbolSearchSchema)).results;
+}
+
 const socketMessage = z.object({ type: z.literal("run"), run: runSchema });
 
 /** Subscribes to run updates. Returns an unsubscribe function. */

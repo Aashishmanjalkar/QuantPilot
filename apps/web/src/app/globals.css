@@ -371,6 +371,12 @@ legend {
   gap: var(--space-2);
 }
 
+.field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .field-label {
   font-size: 13px;
   font-weight: 500;
@@ -427,6 +433,107 @@ input:focus-visible {
   font-size: 13px;
   color: var(--muted);
   pointer-events: none;
+}
+
+.field-hint {
+  margin: var(--space-2) 0 0;
+  font-size: 13px;
+  color: var(--secondary);
+}
+
+.combo {
+  position: relative;
+}
+
+.combo .mono-input::placeholder {
+  font-family: inherit;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.combo-spinner {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: combo-spin 700ms linear infinite;
+}
+
+@keyframes combo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.combo-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-md);
+}
+
+.combo-option {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.combo-option[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.combo-symbol {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.combo-option[aria-selected="true"] .combo-symbol {
+  color: var(--accent-ink);
+}
+
+.combo-name {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.combo-exchange {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.combo-note {
+  padding: var(--space-2) var(--space-3);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combo-spinner {
+    animation-duration: 2s;
+  }
 }
 
 .chips {
