@@ -15,7 +15,8 @@ export type Candle = {
   volume: number;
 };
 
-export type TradeMark = { time: string; side: "buy" | "sell"; price: number };
+/** `stop` marks a sale made by the stop loss rather than by the exit signal. */
+export type TradeMark = { time: string; side: "buy" | "sell"; price: number; stop?: true };
 
 /** Monday of the date's week, so weeks never depend on which days traded. */
 function weekKey(date: string): string {
@@ -62,23 +63,27 @@ export function toCandles(bars: PriceBar[], interval: Interval): Candle[] {
 export function tradeMarks(trades: Trade[], candles: Candle[], interval: Interval): TradeMark[] {
   const timeByKey = new Map(candles.map((c) => [bucketKey(c.time, interval), c.time]));
   const marks: TradeMark[] = [];
-  const add = (date: string, side: TradeMark["side"], price: number) => {
+  const add = (date: string, side: TradeMark["side"], price: number, stop = false) => {
     const time = timeByKey.get(bucketKey(date, interval));
-    if (time) marks.push({ time, side, price });
+    if (time) marks.push(stop ? { time, side, price, stop: true } : { time, side, price });
   };
   for (const t of trades) {
     add(t.entry_date, "buy", t.entry_price);
-    if (t.exit_date && t.exit_price !== null) add(t.exit_date, "sell", t.exit_price);
+    if (t.exit_date && t.exit_price !== null) {
+      add(t.exit_date, "sell", t.exit_price, t.exit_reason === "stop_loss");
+    }
   }
   // The chart requires markers in time order.
   return marks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
 }
 
 export type RsiSeries = NonNullable<BacktestResult["rsi"]>[number];
+export type BreakoutSeries = NonNullable<BacktestResult["breakout_levels"]>[number];
 
 /**
- * Daily RSI placed on candles: each candle takes the value at its last daily bar,
- * the RSI the strategy saw at that candle's close. `values` aligns with `bars`.
+ * A daily indicator (RSI, breakout level) placed on candles: each candle takes the value
+ * at its last daily bar, what the strategy saw at that candle's close. `values` aligns
+ * with `bars`.
  */
 export function rsiPoints(
   bars: PriceBar[],

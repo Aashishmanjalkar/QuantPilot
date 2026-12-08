@@ -1,6 +1,13 @@
 import { strategySchema } from "@quantpilot/shared";
 import { describe, expect, it } from "vitest";
-import { defaultFormValues, fieldLabel, formToStrategy } from "./strategyForm";
+import {
+  defaultFormValues,
+  describeCondition,
+  fieldLabel,
+  formToStrategy,
+  initialFormValues,
+  strategyKind,
+} from "./strategyForm";
 import { pct } from "./format";
 
 describe("formToStrategy", () => {
@@ -15,6 +22,19 @@ describe("formToStrategy", () => {
     });
     expect(parsed.exit).toEqual({ indicator: "rsi", period: 14, operator: "above", threshold: 70 });
     expect(parsed.costs).toEqual({ commission_bps: 5, slippage_bps: 5 });
+  });
+
+  it("maps the breakout form to a schema-valid channel breakout", () => {
+    const parsed = strategySchema.parse(formToStrategy(initialFormValues("breakout"), "breakout"));
+    expect(parsed.name).toBe("Channel breakout");
+    expect(parsed.entry).toEqual({ indicator: "breakout", lookback: 20, direction: "up" });
+    expect(parsed.exit).toEqual({ indicator: "breakout", lookback: 10, direction: "down" });
+  });
+
+  it("maps a blank stop loss to none and a number to a percent stop", () => {
+    expect(strategySchema.parse(formToStrategy(defaultFormValues)).stop_loss).toBeNull();
+    const s = strategySchema.parse(formToStrategy({ ...defaultFormValues, stopLossPct: " 5 " }));
+    expect(s.stop_loss).toEqual({ kind: "percent_below_entry", pct: 5 });
   });
 
   it("normalizes the ticker", () => {
@@ -34,7 +54,18 @@ describe("formToStrategy", () => {
 describe("helpers", () => {
   it("labels API error paths", () => {
     expect(fieldLabel("strategy.entry.threshold")).toBe("Buy when RSI below");
+    expect(fieldLabel("strategy.entry.lookback")).toBe("Buy on a break above the high of");
     expect(fieldLabel("strategy.unknown")).toBe("strategy.unknown");
+  });
+
+  it("describes conditions and recovers the strategy kind", () => {
+    const rsi = strategySchema.parse(formToStrategy(defaultFormValues));
+    const breakout = strategySchema.parse(formToStrategy(defaultFormValues, "breakout"));
+    expect(describeCondition(rsi.entry)).toBe("RSI(14) < 30");
+    expect(describeCondition(breakout.entry)).toBe("close > 20-day high");
+    expect(describeCondition(breakout.exit)).toBe("close < 10-day low");
+    expect(strategyKind(rsi)).toBe("rsi");
+    expect(strategyKind(breakout)).toBe("breakout");
   });
 
   it("formats signed percentages", () => {

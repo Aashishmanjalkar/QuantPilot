@@ -7,6 +7,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  LineType,
   createChart,
   createSeriesMarkers,
   type CandlestickData,
@@ -16,9 +17,10 @@ import {
   type Time,
 } from "lightweight-charts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { BacktestResult } from "@quantpilot/shared";
+import type { BacktestResult, Strategy } from "@quantpilot/shared";
 import {
   rsiPoints,
+  type BreakoutSeries,
   toCandles,
   tradeMarks,
   type Candle,
@@ -27,7 +29,7 @@ import {
   type RsiSeries,
 } from "@/lib/candles";
 
-type Condition = { period: number; threshold: number };
+type Condition = Strategy["entry"];
 
 const RSI_PANE = 1;
 const PANE_SEPARATOR_PX = 1;
@@ -79,6 +81,7 @@ export function CandleChart({
   bars,
   trades,
   rsi,
+  breakouts,
   entry,
   exit,
 }: {
@@ -87,6 +90,8 @@ export function CandleChart({
   trades: BacktestResult["trades"];
   /** RSI series from the result, aligned with `bars`; empty hides the RSI pane. */
   rsi: RsiSeries[];
+  /** Breakout channel levels from the result, aligned with `bars`; drawn on the price pane. */
+  breakouts: BreakoutSeries[];
   entry: Condition;
   exit: Condition;
 }) {
@@ -101,6 +106,16 @@ export function CandleChart({
         return { period: s.period, points, byTime: new Map(points.map((x) => [x.time, x.value])) };
       }),
     [rsi, bars, interval],
+  );
+
+  const channelLines = useMemo(
+    () =>
+      breakouts.map((s) => ({
+        lookback: s.lookback,
+        direction: s.direction,
+        points: rsiPoints(bars, s.values, interval),
+      })),
+    [breakouts, bars, interval],
   );
 
   const container = useRef<HTMLDivElement>(null);
@@ -220,7 +235,13 @@ export function CandleChart({
       marks.map((m) =>
         m.side === "buy"
           ? { time: m.time, position: "belowBar", shape: "arrowUp", color: p.buy, text: "Buy" }
-          : { time: m.time, position: "aboveBar", shape: "arrowDown", color: p.sell, text: "Sell" },
+          : {
+              time: m.time,
+              position: "aboveBar",
+              shape: "arrowDown",
+              color: p.sell,
+              text: m.stop ? "Stop" : "Sell",
+            },
       ),
     );
     chart.current?.timeScale().fitContent();
@@ -247,8 +268,9 @@ export function CandleChart({
       const levels = [
         { cond: entry, color: p.buy, title: "Buy" },
         { cond: exit, color: p.sell, title: "Sell" },
-      ].filter((l) => l.cond.period === line.period);
+      ];
       for (const l of levels) {
+        if (l.cond.indicator !== "rsi" || l.cond.period !== line.period) continue;
         series.createPriceLine({
           price: l.cond.threshold,
           color: l.color,
@@ -266,9 +288,37 @@ export function CandleChart({
     c.priceScale("right", RSI_PANE).applyOptions({ scaleMargins: { top: 0.1, bottom: 0.1 } });
     requestAnimationFrame(() => placeRsiLabelRef.current());
     return () => {
+      // On unmount the chart may already be removed (and its series with it).
+      if (chart.current !== c) return;
       for (const s of created) c.removeSeries(s);
     };
   }, [rsiLines, entry, exit, themeTick]);
+
+  // Breakout channels: the level the close had to cross, on the price pane.
+  useEffect(() => {
+    const c = chart.current;
+    if (!c || channelLines.length === 0) return;
+    const p = readPalette();
+    const created = channelLines.map((line) => {
+      const series = c.addSeries(LineSeries, {
+        color: line.direction === "up" ? p.buy : p.sell,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        lineType: LineType.WithSteps,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+        title: `${line.lookback}D ${line.direction === "up" ? "high" : "low"}`,
+      });
+      series.setData(line.points);
+      return series;
+    });
+    return () => {
+      // On unmount the chart may already be removed (and its series with it).
+      if (chart.current !== c) return;
+      for (const s of created) c.removeSeries(s);
+    };
+  }, [channelLines, themeTick]);
 
   const shown = hovered ?? candles[candles.length - 1];
   const prev = shown ? candles[candles.indexOf(shown) - 1] : undefined;

@@ -27,8 +27,9 @@ from quant.data import (
     SymbolMatch,
     YFinanceProvider,
 )
-from quant.engine import run_backtest
+from quant.engine import run_backtest, warmup_bars_needed
 from quant.schema import (
+    CONDITION_MODELS,
     TICKER_PATTERN,
     BacktestRequest,
     BacktestResult,
@@ -67,9 +68,45 @@ class QueryError(Exception):
     """Query parameters that are individually valid but inconsistent together."""
 
 
-def warmup_days(period: int) -> dt.timedelta:
-    """Calendar days to fetch before start_date so RSI has ~3x period bars of history."""
-    return dt.timedelta(days=math.ceil(period * 3 * 7 / 5) + 10)
+def warmup_days(bars: int) -> dt.timedelta:
+    """Calendar days to fetch before start_date to get at least `bars` trading days."""
+    return dt.timedelta(days=math.ceil(bars * 7 / 5) + 10)
+
+
+def flatten_union_errors(errors: list[Any]) -> list[dict[str, str]]:
+    """Error details with condition-union branches folded away.
+
+    Pydantic reports a failed `RsiCondition | BreakoutCondition` once per branch, with
+    the branch's class name in the location. Keep the branch the input meant (the one
+    whose `indicator` matched) and drop the class name, so paths read `entry.period`.
+    """
+    plain: list[tuple[tuple[str, ...], str]] = []
+    unions: dict[tuple[str, ...], dict[str, list[tuple[tuple[str, ...], str]]]] = {}
+    for err in errors:
+        loc = tuple(str(p) for p in err.get("loc", ()) if p != "body")
+        msg = str(err.get("msg", "invalid value"))
+        i = next((k for k, p in enumerate(loc) if p in CONDITION_MODELS), None)
+        if i is None:
+            plain.append((loc, msg))
+            continue
+        branches = unions.setdefault(loc[:i], {})
+        branches.setdefault(loc[i], []).append((loc[:i] + loc[i + 1 :], msg))
+
+    out = list(plain)
+    for prefix, branches in unions.items():
+        tag = (*prefix, "indicator")
+        meant = [b for b in branches.values() if all(loc != tag for loc, _ in b)]
+        if meant:
+            out.extend(e for b in meant for e in b)
+        else:  # no branch's indicator matched: that is the error to report
+            out.extend(e for b in branches.values() for e in b if e[0] == tag)
+    seen: set[tuple[tuple[str, ...], str]] = set()
+    details = []
+    for loc, msg in out:
+        if (loc, msg) not in seen:
+            seen.add((loc, msg))
+            details.append({"path": ".".join(loc), "message": msg})
+    return details
 
 
 def _error(status: int, code: str, message: str, details: Any = None) -> JSONResponse:
@@ -85,13 +122,7 @@ def create_app(provider: DataProvider | None = None) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
-        details = [
-            {
-                "path": ".".join(str(p) for p in err.get("loc", ()) if p != "body"),
-                "message": err.get("msg", "invalid value"),
-            }
-            for err in exc.errors()
-        ]
+        details = flatten_union_errors(list(exc.errors()))
         is_strategy = request.url.path in ("/strategies/validate", "/backtest")
         message = "Strategy is invalid" if is_strategy else "Request is invalid"
         return _error(422, "validation_error", message, details)
@@ -156,7 +187,8 @@ def create_app(provider: DataProvider | None = None) -> FastAPI:
     @app.post("/backtest")
     def backtest(request: BacktestRequest) -> BacktestResult:
         s = request.strategy
-        fetch_start = s.start_date - warmup_days(max(s.entry.period, s.exit.period))
+        needed = max(warmup_bars_needed(s.entry), warmup_bars_needed(s.exit))
+        fetch_start = s.start_date - warmup_days(needed)
         bars = data.get_daily_bars(s.ticker, fetch_start, s.end_date)
         if not (bars.index >= pd.Timestamp(s.start_date)).any():
             raise DataError(f"no price data for {s.ticker} in the requested range")

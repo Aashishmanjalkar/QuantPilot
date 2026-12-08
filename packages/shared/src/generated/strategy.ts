@@ -22,34 +22,68 @@ export const strategySchema = z
       .strict()
       .default({ commission_bps: 5, slippage_bps: 5 }),
     end_date: z.string().date(),
-    entry: z
-      .object({
-        indicator: z.literal("rsi").default("rsi"),
-        operator: z.enum(["below", "above"]),
-        period: z
-          .number()
-          .int()
-          .gte(2)
-          .lte(100)
-          .describe("RSI lookback in bars (Wilder smoothing)."),
-        threshold: z.number().gte(0).lte(100),
-      })
-      .strict()
-      .describe("True on a bar when RSI(period) at that bar's close is below/above threshold."),
-    exit: z
-      .object({
-        indicator: z.literal("rsi").default("rsi"),
-        operator: z.enum(["below", "above"]),
-        period: z
-          .number()
-          .int()
-          .gte(2)
-          .lte(100)
-          .describe("RSI lookback in bars (Wilder smoothing)."),
-        threshold: z.number().gte(0).lte(100),
-      })
-      .strict()
-      .describe("True on a bar when RSI(period) at that bar's close is below/above threshold."),
+    entry: z.union([
+      z
+        .object({
+          indicator: z.literal("rsi").default("rsi"),
+          operator: z.enum(["below", "above"]),
+          period: z
+            .number()
+            .int()
+            .gte(2)
+            .lte(100)
+            .describe("RSI lookback in bars (Wilder smoothing)."),
+          threshold: z.number().gte(0).lte(100),
+        })
+        .strict()
+        .describe("True on a bar when RSI(period) at that bar's close is below/above threshold."),
+      z
+        .object({
+          direction: z.enum(["up", "down"]),
+          indicator: z.literal("breakout"),
+          lookback: z
+            .number()
+            .int()
+            .gte(2)
+            .lte(250)
+            .describe("Channel length in bars, excluding the bar."),
+        })
+        .strict()
+        .describe(
+          "True on a bar when its close breaks out of the channel of the previous `lookback` bars.\n\n`up`: close above the highest high of the previous `lookback` bars (the bar itself\nexcluded). `down`: close below the lowest low of the previous `lookback` bars.",
+        ),
+    ]),
+    exit: z.union([
+      z
+        .object({
+          indicator: z.literal("rsi").default("rsi"),
+          operator: z.enum(["below", "above"]),
+          period: z
+            .number()
+            .int()
+            .gte(2)
+            .lte(100)
+            .describe("RSI lookback in bars (Wilder smoothing)."),
+          threshold: z.number().gte(0).lte(100),
+        })
+        .strict()
+        .describe("True on a bar when RSI(period) at that bar's close is below/above threshold."),
+      z
+        .object({
+          direction: z.enum(["up", "down"]),
+          indicator: z.literal("breakout"),
+          lookback: z
+            .number()
+            .int()
+            .gte(2)
+            .lte(250)
+            .describe("Channel length in bars, excluding the bar."),
+        })
+        .strict()
+        .describe(
+          "True on a bar when its close breaks out of the channel of the previous `lookback` bars.\n\n`up`: close above the highest high of the previous `lookback` bars (the bar itself\nexcluded). `down`: close below the lowest low of the previous `lookback` bars.",
+        ),
+    ]),
     initial_capital: z.number().gt(0).lte(1000000000000),
     name: z.string().min(1).max(100),
     position_sizing: z
@@ -66,6 +100,21 @@ export const strategySchema = z
       .default({ fraction: 1, kind: "fraction_of_equity" }),
     schema_version: z.literal(1).default(1),
     start_date: z.string().date(),
+    stop_loss: z
+      .union([
+        z
+          .object({
+            kind: z.literal("percent_below_entry").default("percent_below_entry"),
+            pct: z.number().gt(0).lte(50).describe("Percent below the entry fill price."),
+          })
+          .strict()
+          .describe(
+            "Sell when the price falls `pct` percent below the entry fill price.\n\nThe stop order rests from the entry fill on. It triggers on the first bar whose low\nreaches the stop price and fills at the stop price, or at that bar's open if the bar\nopens below it (a gap), with the usual adverse slippage and commission.",
+          ),
+        z.null(),
+      ])
+      .describe("Optional; null for none.")
+      .default(null),
     ticker: z
       .string()
       .regex(new RegExp("^\\^?[A-Z0-9][A-Z0-9.\\-^]{0,19}$"))
@@ -74,5 +123,5 @@ export const strategySchema = z
       .describe("Upper-case ticker, e.g. AAPL, RELIANCE.NS or ^NSEI."),
   })
   .strict()
-  .describe("A long-only single-ticker strategy driven by RSI entry/exit conditions.");
+  .describe("A long-only single-ticker strategy driven by RSI or breakout entry/exit conditions.");
 export type Strategy = z.infer<typeof strategySchema>;

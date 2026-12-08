@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler } from "express";
-import type { ZodError } from "zod";
+import type { ZodError, ZodIssue } from "zod";
 
 /** One JSON error shape for the API: {"error": {code, message, details?}}. */
 export interface ErrorDetail {
@@ -19,7 +19,39 @@ export class HttpError extends Error {
 }
 
 export function zodDetails(error: ZodError): ErrorDetail[] {
-  return error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+  const seen = new Set<string>();
+  const details: ErrorDetail[] = [];
+  for (const i of flattenUnions(error.issues)) {
+    const detail = { path: i.path.join("."), message: i.message };
+    const key = `${detail.path}\n${detail.message}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      details.push(detail);
+    }
+  }
+  return details;
+}
+
+/**
+ * A failed union (an RSI or breakout condition, or an optional stop loss) reports one
+ * generic issue. Replace it with the issues of the branch the input meant, so the form
+ * can point at the field: not a branch whose `indicator` tag differs, and not one whose
+ * type differs (the null branch of an optional object). If no branch's indicator
+ * matched, report that.
+ */
+function flattenUnions(issues: ZodIssue[]): ZodIssue[] {
+  return issues.flatMap((issue) => {
+    if (issue.code !== "invalid_union") return [issue];
+    const isTagIssue = (x: ZodIssue) =>
+      x.path.length === issue.path.length + 1 && x.path[issue.path.length] === "indicator";
+    const isTypeMismatch = (x: ZodIssue) =>
+      x.code === "invalid_type" && x.path.length === issue.path.length;
+    const branches = issue.unionErrors.map((e) => e.issues);
+    const typed = branches.filter((b) => !b.some(isTypeMismatch));
+    const meant = (typed.length > 0 ? typed : branches).filter((b) => !b.some(isTagIssue));
+    const chosen = meant.length > 0 ? meant.flat() : branches.flat().filter(isTagIssue);
+    return chosen.length > 0 ? flattenUnions(chosen) : [issue];
+  });
 }
 
 export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next) => {

@@ -46,6 +46,49 @@ describe("POST /api/backtests", () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it("accepts an optional stop loss and reports its field path when invalid", async () => {
+    const { app } = setup();
+    const ok = await request(app)
+      .post("/api/backtests")
+      .send({ strategy: { ...validStrategy, stop_loss: { pct: 5 } } });
+    expect(ok.status).toBe(202);
+    expect(ok.body.strategy.stop_loss).toEqual({ kind: "percent_below_entry", pct: 5 });
+
+    const bad = await request(app)
+      .post("/api/backtests")
+      .send({ strategy: { ...validStrategy, stop_loss: { pct: 60 } } });
+    expect(bad.status).toBe(422);
+    const paths = bad.body.error.details.map((d: { path: string }) => d.path);
+    expect(paths).toEqual(["strategy.stop_loss.pct"]);
+  });
+
+  it("accepts a breakout strategy", async () => {
+    const { app } = setup();
+    const breakout = {
+      ...validStrategy,
+      entry: { indicator: "breakout", lookback: 20, direction: "up" },
+      exit: { indicator: "breakout", lookback: 10, direction: "down" },
+    };
+    const res = await request(app).post("/api/backtests").send({ strategy: breakout });
+    expect(res.status).toBe(202);
+    expect(res.body.strategy.entry).toEqual(breakout.entry);
+  });
+
+  it("reports field paths of the breakout condition the input meant", async () => {
+    const { app } = setup();
+    const res = await request(app)
+      .post("/api/backtests")
+      .send({
+        strategy: {
+          ...validStrategy,
+          entry: { indicator: "breakout", lookback: 1, direction: "sideways" },
+        },
+      });
+    expect(res.status).toBe(422);
+    const paths = res.body.error.details.map((d: { path: string }) => d.path).sort();
+    expect(paths).toEqual(["strategy.entry.direction", "strategy.entry.lookback"]);
+  });
+
   it("passes on semantic validation errors from the quant service", async () => {
     const { app, store } = setup({
       validate: async () => {

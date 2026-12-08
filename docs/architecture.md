@@ -1,7 +1,7 @@
 # Architecture
 
 Status: milestone 1 implemented (2026-11-23): all four modules exist and the main flow
-below runs end to end for the fixed RSI form. Plain-English parsing, result explanation,
+below runs end to end for the fixed RSI and breakout forms. Plain-English parsing, result explanation,
 auth, and plan limits are not built yet. Update this file as modules land, and record
 significant changes as ADRs.
 
@@ -50,7 +50,9 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
 - Market home (`apps/web` `/`): charts daily closes for `?symbol=` (default `^NSEI`, Nifty 50)
   via `apps/api` `GET /api/market/bars?symbol&range` (`1M`/`3M`/`6M`/`1Y`/`5Y`, ending today;
   `404 no_data` when the provider has none). A top-bar search opens any ticker's chart; the
-  Strategies panel links to the RSI form at `/strategies/rsi?ticker=`. Ranges reaching today
+  Strategies panel links to the RSI form at `/strategies/rsi?ticker=` and the channel
+  breakout form at `/strategies/breakout?ticker=`. The top-nav Strategies link opens
+  `/strategies`, which lists every strategy form. Ranges reaching today
   are not cached in `quant_bar_cache`, so each chart load calls the provider (the API sets
   `cache-control: max-age=300`).
 - Tickers follow Yahoo's format; an index ticker starts with `^` (e.g. `^NSEI`), in the
