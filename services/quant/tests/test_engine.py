@@ -10,9 +10,9 @@ import pandas as pd
 import pytest
 
 from quant.data import FixtureProvider
-from quant.engine import run_backtest
-from quant.indicators import rsi
-from quant.schema import Costs, RsiCondition, Strategy
+from quant.engine import run_backtest, warmup_bars_needed
+from quant.indicators import breakout_level, rsi
+from quant.schema import BreakoutCondition, Costs, RsiCondition, StopLoss, Strategy
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bars"
 
@@ -242,3 +242,189 @@ def test_rsi_is_null_until_defined_and_one_series_per_period() -> None:
     assert result.rsi[0].values[:2] == [None, None]
     assert result.rsi[1].values[:3] == [None, None, None]
     assert len(result.rsi[1].values) == len(result.price_bars)
+
+
+# Breakout hand scenario, channel of 2 bars (the signal bar itself excluded):
+#   idx  open  high  low   close   up level (max prev 2 highs)   down level (min prev 2 lows)
+#   0    10.0  10.5   9.5  10.0    -                             -
+#   1    10.0  10.4   9.6  10.2    -                             -
+#   2    10.2  11.0  10.1  10.8    10.5  close > 10.5 -> buy     9.5
+#   3    11.0  11.5  10.9  11.2    11.0  (fills at 11.0)         9.6
+#   4    11.2  11.3  10.0  10.2    11.5                          10.1  close 10.2 not below
+#   5    10.2  10.3   9.8   9.9    11.5                          10.0  close < 10.0 -> sell
+#   6     9.7   9.9   9.5   9.6    11.3  (fills at 9.7)          9.8
+# Including bar 2's own high (11.0) in its level would hide the idx2 breakout.
+BREAKOUT_OHLC = [
+    (10.0, 10.5, 9.5, 10.0),
+    (10.0, 10.4, 9.6, 10.2),
+    (10.2, 11.0, 10.1, 10.8),
+    (11.0, 11.5, 10.9, 11.2),
+    (11.2, 11.3, 10.0, 10.2),
+    (10.2, 10.3, 9.8, 9.9),
+    (9.7, 9.9, 9.5, 9.6),
+]
+
+
+def breakout_bars() -> pd.DataFrame:
+    o, h, lo, c = zip(*BREAKOUT_OHLC, strict=True)
+    return pd.DataFrame(
+        {"open": o, "high": h, "low": lo, "close": c, "volume": [1000.0] * len(o)},
+        index=pd.bdate_range("2024-01-01", periods=len(o)),
+    )
+
+
+def breakout_strategy(**overrides: object) -> Strategy:
+    base: dict[str, object] = {
+        "entry": BreakoutCondition(indicator="breakout", lookback=2, direction="up"),
+        "exit": BreakoutCondition(indicator="breakout", lookback=2, direction="down"),
+        "costs": Costs(commission_bps=0, slippage_bps=0),
+    }
+    base.update(overrides)
+    return strategy(**base)
+
+
+def test_breakout_levels_exclude_the_current_bar() -> None:
+    bars = breakout_bars()
+    up = breakout_level(bars, 2, "up").tolist()
+    down = breakout_level(bars, 2, "down").tolist()
+    assert pd.isna(up[0]) and pd.isna(up[1])
+    assert up[2:] == pytest.approx([10.5, 11.0, 11.5, 11.5, 11.3])
+    assert down[2:] == pytest.approx([9.5, 9.6, 10.1, 10.0, 9.8])
+
+
+def test_breakout_enters_and_exits_at_next_bar_open() -> None:
+    """QP-STD-003 + QP-STD-005: breakout at idx2 close buys at idx3 open (11.0); the
+    breakdown at idx5 close sells at idx6 open (9.7)."""
+    result = run_backtest(breakout_strategy(), breakout_bars(), data_source="test")
+
+    assert len(result.trades) == 1
+    trade = result.trades[0]
+    assert trade.entry_date == DATES[3].date()
+    assert trade.entry_price == pytest.approx(11.0)
+    assert trade.exit_date == DATES[6].date()
+    assert trade.exit_price == pytest.approx(9.7)
+    qty = CAPITAL / 11.0
+    assert trade.quantity == pytest.approx(qty)
+    assert trade.pnl == pytest.approx(qty * 9.7 - CAPITAL)
+    equity = [p.equity for p in result.equity_curve]
+    assert equity == pytest.approx([1000, 1000, 1000, qty * 11.2, qty * 10.2, qty * 9.9, qty * 9.7])
+
+
+def test_breakout_with_costs() -> None:
+    """QP-STD-004: the same trade pays slippage and commission on both fills."""
+    s = breakout_strategy(costs=Costs(commission_bps=COMM * 10_000, slippage_bps=SLIP * 10_000))
+    trade = run_backtest(s, breakout_bars(), data_source="test").trades[0]
+    assert trade.entry_price == pytest.approx(11.0 * (1 + SLIP))
+    assert trade.exit_price == pytest.approx(9.7 * (1 - SLIP))
+    qty = CAPITAL / (1 + COMM) / (11.0 * (1 + SLIP))
+    assert trade.pnl == pytest.approx(qty * 9.7 * (1 - SLIP) * (1 - COMM) - CAPITAL)
+
+
+def test_breakout_series_are_charted_and_rsi_is_not() -> None:
+    result = run_backtest(breakout_strategy(), breakout_bars(), data_source="test")
+    assert result.rsi == []
+    assert [(s.lookback, s.direction) for s in result.breakout_levels] == [(2, "up"), (2, "down")]
+    assert result.breakout_levels[0].values == pytest.approx(
+        [None, None, 10.5, 11.0, 11.5, 11.5, 11.3]
+    )
+    assert result.breakout_levels[1].values[:2] == [None, None]
+
+
+def test_rsi_entry_can_pair_with_breakout_exit() -> None:
+    """Conditions mix: RSI(2) < 30 buys (idx2 -> idx3 open, see the RSI scenario); the
+    exit is a 2-bar breakdown, which the rising RSI-scenario closes never trigger."""
+    s = strategy(exit=BreakoutCondition(indicator="breakout", lookback=2, direction="down"))
+    result = run_backtest(s, hand_bars(), data_source="test")
+    assert [x.period for x in result.rsi] == [2]
+    assert [(x.lookback, x.direction) for x in result.breakout_levels] == [(2, "down")]
+    assert result.trades[0].entry_date == DATES[3].date()
+    assert result.trades[0].exit_date is None
+
+
+def test_condition_without_indicator_is_rsi() -> None:
+    s = Strategy.model_validate(
+        strategy().model_dump(mode="json")
+        | {"entry": {"period": 14, "operator": "below", "threshold": 30}}
+    )
+    assert isinstance(s.entry, RsiCondition)
+
+
+def test_warmup_bars_per_condition() -> None:
+    assert warmup_bars_needed(RsiCondition(period=14, operator="below", threshold=30)) == 42
+    assert (
+        warmup_bars_needed(BreakoutCondition(indicator="breakout", lookback=55, direction="up"))
+        == 55
+    )
+
+
+# Stop loss on the breakout scenario (zero costs unless stated). The buy fills at idx3's
+# open, 11.0. Lows from idx3: 10.9, 10.0, 9.8, 9.5. Without a stop, the breakdown signal
+# sells at idx6's open, 9.7.
+
+
+def test_without_stop_loss_exits_are_signals() -> None:
+    result = run_backtest(breakout_strategy(), breakout_bars(), data_source="test")
+    assert [t.exit_reason for t in result.trades] == ["signal"]
+    assert result.assumptions.stop_loss_pct is None
+
+
+def test_stop_loss_sells_on_the_bar_whose_low_reaches_it() -> None:
+    """10% stop = 9.9. idx4 low 10.0 does not reach it; idx5 low 9.8 does, and idx5
+    opened at 10.2 (above the stop), so the sale fills at 9.9 on idx5, a day earlier
+    than the signal exit."""
+    s = breakout_strategy(stop_loss=StopLoss(pct=10))
+    result = run_backtest(s, breakout_bars(), data_source="test")
+    assert len(result.trades) == 1
+    trade = result.trades[0]
+    assert trade.exit_reason == "stop_loss"
+    assert trade.exit_date == DATES[5].date()
+    assert trade.exit_price == pytest.approx(9.9)
+    qty = CAPITAL / 11.0
+    assert trade.pnl == pytest.approx(qty * 9.9 - CAPITAL)  # -100
+    equity = [p.equity for p in result.equity_curve]
+    assert equity == pytest.approx([1000, 1000, 1000, qty * 11.2, qty * 10.2, 900, 900])
+    assert result.assumptions.stop_loss_pct == 10
+
+
+def test_stop_loss_gap_fills_at_the_open() -> None:
+    """5% stop = 10.45. idx4 opens at 9.0, already below the stop: the sale fills at the
+    open, 9.0, not at the stop price."""
+    bars = breakout_bars()
+    bars.iloc[4, bars.columns.get_loc("open")] = 9.0
+    bars.iloc[4, bars.columns.get_loc("low")] = 9.0
+    result = run_backtest(breakout_strategy(stop_loss=StopLoss(pct=5)), bars, data_source="test")
+    trade = result.trades[0]
+    assert trade.exit_reason == "stop_loss"
+    assert trade.exit_date == DATES[4].date()
+    assert trade.exit_price == pytest.approx(9.0)
+    assert trade.pnl == pytest.approx(CAPITAL / 11.0 * 9.0 - CAPITAL)
+
+
+def test_stop_loss_can_trigger_on_the_entry_bar() -> None:
+    """0.5% stop = 10.945, above idx3's low of 10.9: the stop fills the same day."""
+    result = run_backtest(
+        breakout_strategy(stop_loss=StopLoss(pct=0.5)), breakout_bars(), data_source="test"
+    )
+    trade = result.trades[0]
+    assert (trade.entry_date, trade.exit_date) == (DATES[3].date(), DATES[3].date())
+    assert trade.exit_price == pytest.approx(10.945)
+
+
+def test_stop_loss_pays_costs() -> None:
+    """QP-STD-004 + QP-STD-005: the stop is 10% below the slipped entry fill,
+    11.0 * (1 + SLIP) * 0.9 = 9.9198 (idx4 low 10.0 is above it, idx5 low 9.8 below);
+    the sale pays adverse slippage and commission from there."""
+    s = breakout_strategy(
+        stop_loss=StopLoss(pct=10),
+        costs=Costs(commission_bps=COMM * 10_000, slippage_bps=SLIP * 10_000),
+    )
+    result = run_backtest(s, breakout_bars(), data_source="test")
+    trade = result.trades[0]
+    stop = 11.0 * (1 + SLIP) * 0.9
+    assert trade.exit_date == DATES[5].date()
+    assert trade.exit_price == pytest.approx(stop * (1 - SLIP))
+    qty = CAPITAL / (1 + COMM) / (11.0 * (1 + SLIP))
+    assert trade.pnl == pytest.approx(qty * stop * (1 - SLIP) * (1 - COMM) - CAPITAL)
+    buy_costs = CAPITAL / (1 + COMM) * COMM + qty * 11.0 * SLIP
+    sell_costs = qty * stop * (1 - SLIP) * COMM + qty * stop * SLIP
+    assert result.metrics.total_costs == pytest.approx(buy_costs + sell_costs)

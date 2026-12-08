@@ -65,6 +65,13 @@ def test_validate_normalizes_defaults(client: TestClient) -> None:
         ({"ticker": "aapl; drop"}, "ticker"),
         ({"entry": {"period": 1, "operator": "below", "threshold": 30}}, "entry.period"),
         ({"unknown": 1}, "unknown"),
+        (
+            {"entry": {"indicator": "breakout", "lookback": 1, "direction": "up"}},
+            "entry.lookback",
+        ),
+        ({"exit": {"indicator": "macd", "period": 14}}, "exit.indicator"),
+        ({"stop_loss": {"pct": 0}}, "stop_loss.pct"),
+        ({"stop_loss": {"pct": 60}}, "stop_loss.pct"),
     ],
 )
 def test_validate_rejects_invalid(client: TestClient, overrides: dict[str, Any], path: str) -> None:
@@ -160,6 +167,36 @@ def test_generated_schema_is_current() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_validate_reports_only_the_meant_condition_branch(client: TestClient) -> None:
+    entry = {"indicator": "breakout", "lookback": 1, "direction": "sideways"}
+    res = client.post("/strategies/validate", json=demo_strategy(entry=entry))
+    paths = sorted(d["path"] for d in res.json()["error"]["details"])
+    assert paths == ["entry.direction", "entry.lookback"]
+
+
+def test_backtest_breakout_on_fixture(client: TestClient) -> None:
+    strategy = demo_strategy(
+        name="Channel breakout",
+        start_date="2022-06-01",
+        entry={"indicator": "breakout", "lookback": 55, "direction": "up"},
+        exit={"indicator": "breakout", "lookback": 20, "direction": "down"},
+    )
+    res = client.post("/backtest", json={"strategy": strategy})
+    assert res.status_code == 200
+    result = BacktestResult.model_validate(res.json())
+    assert result.assumptions.warmup_bars >= 55
+    # Warm-up covers the longest channel, so its level exists from the first window bar.
+    assert result.breakout_levels[0].lookback == 55
+    assert result.breakout_levels[0].values[0] is not None
+    assert result.rsi == []
+
+
+def test_validate_stop_loss_is_optional(client: TestClient) -> None:
+    assert client.post("/strategies/validate", json=demo_strategy()).json()["stop_loss"] is None
+    res = client.post("/strategies/validate", json=demo_strategy(stop_loss={"pct": 5}))
+    assert res.json()["stop_loss"] == {"kind": "percent_below_entry", "pct": 5.0}
 
 
 def test_backtest_fetches_warmup_history(client: TestClient) -> None:

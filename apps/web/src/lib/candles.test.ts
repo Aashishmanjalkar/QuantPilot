@@ -49,6 +49,7 @@ describe("tradeMarks", () => {
       quantity: 1,
       pnl: -2,
       return_pct: -18,
+      exit_reason: "signal" as const,
     },
     {
       entry_date: "2024-01-31",
@@ -58,6 +59,7 @@ describe("tradeMarks", () => {
       quantity: 1,
       pnl: null,
       return_pct: null,
+      exit_reason: null,
     },
   ];
 
@@ -68,6 +70,17 @@ describe("tradeMarks", () => {
       { time: "2024-01-31", side: "buy", price: 10 },
       { time: "2024-02-05", side: "sell", price: 9 },
     ]);
+  });
+
+  it("flags sales made by the stop loss", () => {
+    const candles = toCandles(BARS, "D");
+    const stopped = [{ ...trades[0]!, exit_reason: "stop_loss" as const }];
+    expect(tradeMarks(stopped, candles, "D")).toContainEqual({
+      time: "2024-02-06",
+      side: "sell",
+      price: 9,
+      stop: true,
+    });
   });
 });
 

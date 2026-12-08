@@ -88,3 +88,111 @@ test("QP-E2E-005 searching a ticker opens its chart", async ({ page }) => {
   await expect(page).toHaveURL(/\/\?symbol=DEMO$/);
   await expect(page.getByRole("heading", { name: /DEMO/ })).toBeVisible();
 });
+
+test("QP-E2E-006 home opens the breakout strategy; a breakout run shows results", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("strategy-breakout").click();
+  await expect(page).toHaveURL(/\/strategies\/breakout\?ticker=%5ENSEI$/);
+  await expect(page.getByRole("heading", { name: "Backtest a breakout strategy" })).toBeVisible();
+
+  for (const [name, value] of Object.entries({
+    ticker: "DEMO",
+    startDate: "2022-01-01",
+    endDate: "2023-12-31",
+    entryLookback: "20",
+    exitLookback: "10",
+  })) {
+    await page.locator(`input[name="${name}"]`).fill(value);
+  }
+  await page.getByRole("button", { name: "Run backtest" }).click();
+
+  await expect(page).toHaveURL(/\/backtests\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("run-status")).toHaveText("Results", { timeout: 30_000 });
+  await expect(page.getByText("buy close > 20-day high, sell close < 10-day low")).toBeVisible();
+  await expect(page.getByTestId("candle-chart")).toBeVisible();
+
+  const id = page.url().split("/").pop();
+  const run = await (await request.get(`${API_URL}/api/backtests/${id}`)).json();
+  expect(run.status).toBe("completed");
+  expect(run.strategy.entry).toEqual({ indicator: "breakout", lookback: 20, direction: "up" });
+  expect(run.result.rsi).toEqual([]);
+  expect(run.result.breakout_levels.map((s: { lookback: number }) => s.lookback)).toEqual([20, 10]);
+});
+
+test("QP-E2E-007 the Strategies nav link lists every strategy", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Strategies" })
+    .click();
+  await expect(page).toHaveURL(/\/strategies$/);
+  await expect(page.getByTestId("strategy-rsi")).toBeVisible();
+  await page.getByTestId("strategy-breakout").click();
+  await expect(page).toHaveURL(/\/strategies\/breakout$/);
+  await expect(page.locator('input[name="entryLookback"]')).toHaveValue("20");
+});
+
+test("QP-REG-001 leaving a results page does not crash the app", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const kind of ["rsi", "breakout"]) {
+    await page.goto(`/strategies/${kind}`);
+    await page.locator('input[name="ticker"]').fill("DEMO");
+    await page.locator('input[name="startDate"]').fill("2022-01-01");
+    await page.locator('input[name="endDate"]').fill("2023-12-31");
+    await page.getByRole("button", { name: "Run backtest" }).click();
+    await expect(page.getByTestId("run-status")).toHaveText("Results", { timeout: 30_000 });
+    await expect(page.getByTestId("candle-chart")).toBeVisible();
+
+    // Client-side navigation unmounts the chart (the crash happened in its cleanup).
+    await page.getByRole("link", { name: "New backtest" }).click();
+    await expect(page.getByRole("button", { name: "Run backtest" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId("run-status")).toHaveText("Results", { timeout: 30_000 });
+    await page.getByRole("link", { name: "QuantPilot" }).click();
+    await expect(page.getByRole("heading", { name: "Market summary" })).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("QP-E2E-008 commission and slippage explain themselves", async ({ page }) => {
+  await page.goto("/strategies/breakout");
+  await page.getByRole("button", { name: "What is Commission?" }).click();
+  await expect(page.getByRole("tooltip")).toContainText("broker");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.getByRole("button", { name: "What is Slippage?" }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("100.05");
+  // The labelled inputs still work.
+  await page.getByLabel("Commission", { exact: true }).fill("7");
+  await expect(page.locator('input[name="commissionBps"]')).toHaveValue("7");
+});
+
+test("QP-E2E-009 a stop loss is applied and shown on the run", async ({ page, request }) => {
+  await page.goto("/strategies/breakout");
+  for (const [name, value] of Object.entries({
+    ticker: "DEMO",
+    startDate: "2022-01-01",
+    endDate: "2023-12-31",
+    stopLossPct: "2",
+  })) {
+    await page.locator(`input[name="${name}"]`).fill(value);
+  }
+  await page.getByRole("button", { name: "Run backtest" }).click();
+  await expect(page.getByTestId("run-status")).toHaveText("Results", { timeout: 30_000 });
+  await expect(page.getByText(/stop loss 2% below buy/)).toBeVisible();
+
+  const id = page.url().split("/").pop();
+  const run = await (await request.get(`${API_URL}/api/backtests/${id}`)).json();
+  expect(run.strategy.stop_loss).toEqual({ kind: "percent_below_entry", pct: 2 });
+  expect(run.result.assumptions.stop_loss_pct).toBe(2);
+  const stopped = run.result.trades.filter(
+    (t: { exit_reason: string | null }) => t.exit_reason === "stop_loss",
+  );
+  // The fixture swings more than 2% after some breakouts, so at least one stop triggers.
+  expect(stopped.length).toBeGreaterThan(0);
+  await expect(page.locator(".stop-pill").first()).toBeVisible();
+});

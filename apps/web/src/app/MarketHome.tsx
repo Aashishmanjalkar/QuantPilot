@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ApiError,
@@ -12,7 +11,7 @@ import {
 } from "@/lib/api";
 import { formatChangePct, formatPrice, knownName, shortSymbol, summarize } from "@/lib/market";
 import { PriceChart } from "./PriceChart";
-import { RsiPreview } from "./RsiPreview";
+import { StrategyCards } from "./StrategyCards";
 
 const RANGE_TITLES: Record<ChartRange, string> = {
   "1M": "1 month",
@@ -81,7 +80,6 @@ export function MarketHome({ symbol }: { symbol: string }) {
   const tone = summary && summary.change < 0 ? "down" : "up";
   const short = shortSymbol(symbol);
   const title = name ?? symbol;
-  const strategyHref = `/strategies/rsi?ticker=${encodeURIComponent(symbol)}`;
 
   return (
     <>
@@ -163,25 +161,7 @@ export function MarketHome({ symbol }: { symbol: string }) {
           <div className="card-head">
             <h2 id="strategies-title">Strategies</h2>
           </div>
-          <Link href={strategyHref} className="strategy-item" data-testid="strategy-rsi">
-            <div className="strategy-item-head">
-              <span className="strategy-name">RSI Strategy</span>
-              <span className="pill">Mean reversion</span>
-            </div>
-            <p className="strategy-desc">
-              Buy when RSI(14) falls below 30, sell when it rises above 70. Replayed on daily prices
-              with costs, against buy and hold.
-            </p>
-            <div className="strategy-preview" aria-hidden="true">
-              <RsiPreview entry={30} exit={70} />
-            </div>
-            <span className="strategy-cta">
-              Backtest on {knownName(symbol) ?? short}
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </span>
-          </Link>
+          <StrategyCards ticker={symbol} label={knownName(symbol) ?? short} />
         </aside>
       </div>
     </>

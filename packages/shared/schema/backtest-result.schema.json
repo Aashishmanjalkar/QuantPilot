@@ -39,6 +39,19 @@
           "title": "Slippage Bps",
           "type": "number"
         },
+        "stop_loss_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stop loss percent below the entry fill; null for none.",
+          "title": "Stop Loss Pct"
+        },
         "warmup_bars": {
           "description": "Bars before start_date used only to warm up indicators.",
           "minimum": 0,
@@ -53,6 +66,45 @@
         "warmup_bars"
       ],
       "title": "BacktestAssumptions",
+      "type": "object"
+    },
+    "BreakoutSeries": {
+      "additionalProperties": false,
+      "description": "The channel level a breakout condition compares the close with, one value per price\nbar (null before `lookback` earlier bars exist).",
+      "properties": {
+        "direction": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "lookback": {
+          "title": "Lookback",
+          "type": "integer"
+        },
+        "values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "lookback",
+        "direction",
+        "values"
+      ],
+      "title": "BreakoutSeries",
       "type": "object"
     },
     "EquityPoint": {
@@ -256,6 +308,23 @@
           ],
           "title": "Exit Price"
         },
+        "exit_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "signal",
+                "stop_loss"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the trade closed; null while open or in older stored results.",
+          "title": "Exit Reason"
+        },
         "pnl": {
           "anyOf": [
             {
@@ -305,6 +374,14 @@
     "bars": {
       "title": "Bars",
       "type": "integer"
+    },
+    "breakout_levels": {
+      "description": "One series per distinct breakout condition, aligned with price_bars.",
+      "items": {
+        "$ref": "#/$defs/BreakoutSeries"
+      },
+      "title": "Breakout Levels",
+      "type": "array"
     },
     "end_date": {
       "format": "date",

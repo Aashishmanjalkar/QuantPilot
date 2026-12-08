@@ -56,6 +56,11 @@ Current IDs (milestone 1):
 | QP-E2E-003 | Unknown ticker shows a failed run with the reason | same |
 | QP-E2E-004 | Home shows Nifty 50; RSI Strategy opens the form prefilled with `^NSEI` | same |
 | QP-E2E-005 | Top-bar search opens the picked ticker's chart | same |
+| QP-E2E-006 | Home opens the breakout form; a breakout run shows results and channel levels | same |
+| QP-E2E-007 | The Strategies nav link lists every strategy and opens the breakout form | same |
+| QP-E2E-008 | Commission and slippage info tips open on click/hover, close on Escape | same |
+| QP-E2E-009 | A breakout run with a stop loss stores it, marks stopped trades, shows it on the run | same |
+| QP-REG-001 | Leaving a results page (New backtest, logo) does not crash: chart series cleanup after the chart is removed | same |
 
 Retired IDs: none.
 

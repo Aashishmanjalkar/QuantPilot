@@ -36,6 +36,24 @@ def rsi(close: pd.Series, period: int) -> pd.Series:
     return pd.Series(out, index=close.index, name=f"rsi_{period}")
 
 
+def breakout_level(bars: pd.DataFrame, lookback: int, direction: str) -> pd.Series:
+    """Channel level a breakout is measured against.
+
+    `up`: highest high of the `lookback` bars before bar t; `down`: lowest low of them.
+    Bar t itself is excluded, so its close can be compared with the level. Bars before
+    index `lookback` are NaN.
+    """
+    if lookback < 1:
+        raise ValueError("lookback must be >= 1")
+    if direction == "up":
+        level = bars["high"].rolling(lookback, min_periods=lookback).max()
+    elif direction == "down":
+        level = bars["low"].rolling(lookback, min_periods=lookback).min()
+    else:
+        raise ValueError(f"unknown direction: {direction!r}")
+    return level.shift(1).rename(f"breakout_{direction}_{lookback}")
+
+
 def _rsi_value(avg_gain: float, avg_loss: float) -> float:
     if avg_loss == 0:
         return 100.0 if avg_gain > 0 else 50.0
