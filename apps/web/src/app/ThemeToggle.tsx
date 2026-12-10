@@ -6,23 +6,13 @@ type Theme = "light" | "dark";
 
 const STORAGE_KEY = "qp-theme";
 
-/** Light/dark switch. The inline script in the layout applies the initial theme. */
+/** Light/dark switch. Light is the default; the inline script in the layout applies a
+ * stored choice before first paint. */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
     setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-
-    // Follow the system setting until the user picks a theme explicitly.
-    const media = matchMedia("(prefers-color-scheme: dark)");
-    const onChange = (e: MediaQueryListEvent) => {
-      if (localStorage.getItem(STORAGE_KEY)) return;
-      const next: Theme = e.matches ? "dark" : "light";
-      document.documentElement.dataset.theme = next;
-      setTheme(next);
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
   }, []);
 
   function choose(next: Theme) {

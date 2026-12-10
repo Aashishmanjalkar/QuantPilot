@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JetBrains_Mono, Manrope } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SymbolSearch } from "./SymbolSearch";
 import { ThemeToggle } from "./ThemeToggle";
 import "./globals.css";
 
@@ -13,8 +14,9 @@ export const metadata: Metadata = {
   description: "Backtest trading strategies on historical data.",
 };
 
-// Runs before first paint so the stored or system theme applies without a flash.
-const themeScript = `(function(){try{var t=localStorage.getItem("qp-theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}})()`;
+// Runs before first paint so a stored dark choice applies without a flash. Light is the
+// default; the system color scheme is not followed.
+const themeScript = `(function(){try{document.documentElement.dataset.theme=localStorage.getItem("qp-theme")==="dark"?"dark":"light"}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -40,7 +42,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </span>
               QuantPilot
             </Link>
-            <span className="topbar-tag">Strategy backtesting</span>
+            <SymbolSearch />
+            <nav className="topbar-nav" aria-label="Main">
+              <Link href="/">Markets</Link>
+              <Link href="/strategies">Strategies</Link>
+            </nav>
             <ThemeToggle />
           </div>
         </header>

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, getBacktest, watchBacktest, type Run } from "@/lib/api";
 import { money, num, pct } from "@/lib/format";
+import { describeCondition, strategyKind } from "@/lib/strategyForm";
+import { CandleChart } from "./CandleChart";
 import { EquityChart } from "./EquityChart";
 
 const STATUS_TEXT: Record<Run["status"], string> = {
@@ -70,7 +72,10 @@ export function RunView({ id }: { id: string }) {
   const statusTone = run.status === "completed" ? "pos" : run.status === "failed" ? "neg" : "live";
   return (
     <>
-      <Link href="/" className="back">
+      <Link
+        href={`/strategies/${strategyKind(s)}?ticker=${encodeURIComponent(s.ticker)}`}
+        className="back"
+      >
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
           <path d="M19 12H5M11 6l-6 6 6 6" />
         </svg>
@@ -91,8 +96,8 @@ export function RunView({ id }: { id: string }) {
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              buy RSI({s.entry.period}) &lt; {s.entry.threshold}, sell RSI({s.exit.period}) &gt;{" "}
-              {s.exit.threshold}
+              buy {describeCondition(s.entry)}, sell {describeCondition(s.exit)}
+              {s.stop_loss && `, stop loss ${s.stop_loss.pct}% below buy`}
             </span>
           </p>
         </div>
@@ -194,6 +199,33 @@ function Results({ run }: { run: Run }) {
         </dl>
       </section>
 
+      {r.price_bars && r.price_bars.length > 0 && (
+        <section className="card">
+          <div className="card-head">
+            <h2>Price and trades</h2>
+            <div className="legend" aria-hidden="true">
+              <span>
+                <i className="legend-dot buy" />
+                Buy
+              </span>
+              <span>
+                <i className="legend-dot sell" />
+                Sell
+              </span>
+            </div>
+          </div>
+          <CandleChart
+            ticker={r.ticker}
+            bars={r.price_bars}
+            trades={r.trades}
+            rsi={r.rsi ?? []}
+            breakouts={r.breakout_levels ?? []}
+            entry={run.strategy.entry}
+            exit={run.strategy.exit}
+          />
+        </section>
+      )}
+
       <section className="card">
         <div className="card-head">
           <h2>Equity curve</h2>
@@ -224,9 +256,12 @@ function Results({ run }: { run: Run }) {
             {r.assumptions.price_adjustment.replaceAll("_", " ")} prices from{" "}
             {r.assumptions.data_source}. Fills at next bar open; commission{" "}
             {r.assumptions.commission_bps} bps and slippage {r.assumptions.slippage_bps} bps per
-            fill (total costs {money(m.total_costs)}). RSI warmed up on {r.assumptions.warmup_bars}{" "}
-            earlier bars. An open position is valued at the last close, before exit costs.
-            Benchmark: buy and hold from the first open.
+            fill (total costs {money(m.total_costs)}). Indicators warmed up on{" "}
+            {r.assumptions.warmup_bars} earlier bars.{" "}
+            {r.assumptions.stop_loss_pct != null &&
+              `Stop loss ${r.assumptions.stop_loss_pct}% below each buy price: it sells during the day once the low reaches it, at the stop price, or at the open if the day opens below it. `}
+            An open position is valued at the last close, before exit costs. Benchmark: buy and hold
+            from the first open.
           </p>
         </details>
       </section>
@@ -261,6 +296,11 @@ function Results({ run }: { run: Run }) {
                       <td>{money(t.entry_price)}</td>
                       <td className="left">
                         {t.exit_date ?? <span className="pill live">Open</span>}
+                        {t.exit_reason === "stop_loss" && (
+                          <span className="pill neg stop-pill" title="Sold by the stop loss">
+                            Stop
+                          </span>
+                        )}
                       </td>
                       <td>{money(t.exit_price)}</td>
                       <td className="muted-cell">{held === null ? "—" : `${held}d`}</td>

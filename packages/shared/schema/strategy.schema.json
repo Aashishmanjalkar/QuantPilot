@@ -1,5 +1,38 @@
 {
   "$defs": {
+    "BreakoutCondition": {
+      "additionalProperties": false,
+      "description": "True on a bar when its close breaks out of the channel of the previous `lookback` bars.\n\n`up`: close above the highest high of the previous `lookback` bars (the bar itself\nexcluded). `down`: close below the lowest low of the previous `lookback` bars.",
+      "properties": {
+        "direction": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "indicator": {
+          "const": "breakout",
+          "title": "Indicator",
+          "type": "string"
+        },
+        "lookback": {
+          "description": "Channel length in bars, excluding the bar.",
+          "maximum": 250,
+          "minimum": 2,
+          "title": "Lookback",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "indicator",
+        "lookback",
+        "direction"
+      ],
+      "title": "BreakoutCondition",
+      "type": "object"
+    },
     "Costs": {
       "additionalProperties": false,
       "properties": {
@@ -83,10 +116,34 @@
       ],
       "title": "RsiCondition",
       "type": "object"
+    },
+    "StopLoss": {
+      "additionalProperties": false,
+      "description": "Sell when the price falls `pct` percent below the entry fill price.\n\nThe stop order rests from the entry fill on. It triggers on the first bar whose low\nreaches the stop price and fills at the stop price, or at that bar's open if the bar\nopens below it (a gap), with the usual adverse slippage and commission.",
+      "properties": {
+        "kind": {
+          "const": "percent_below_entry",
+          "default": "percent_below_entry",
+          "title": "Kind",
+          "type": "string"
+        },
+        "pct": {
+          "description": "Percent below the entry fill price.",
+          "exclusiveMinimum": 0,
+          "maximum": 50,
+          "title": "Pct",
+          "type": "number"
+        }
+      },
+      "required": [
+        "pct"
+      ],
+      "title": "StopLoss",
+      "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "A long-only single-ticker strategy driven by RSI entry/exit conditions.",
+  "description": "A long-only single-ticker strategy driven by RSI or breakout entry/exit conditions.",
   "properties": {
     "costs": {
       "$ref": "#/$defs/Costs",
@@ -101,10 +158,26 @@
       "type": "string"
     },
     "entry": {
-      "$ref": "#/$defs/RsiCondition"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RsiCondition"
+        },
+        {
+          "$ref": "#/$defs/BreakoutCondition"
+        }
+      ],
+      "title": "Entry"
     },
     "exit": {
-      "$ref": "#/$defs/RsiCondition"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RsiCondition"
+        },
+        {
+          "$ref": "#/$defs/BreakoutCondition"
+        }
+      ],
+      "title": "Exit"
     },
     "initial_capital": {
       "exclusiveMinimum": 0,
@@ -136,11 +209,23 @@
       "title": "Start Date",
       "type": "string"
     },
+    "stop_loss": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StopLoss"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optional; null for none."
+    },
     "ticker": {
-      "description": "Upper-case ticker, e.g. AAPL or RELIANCE.NS.",
+      "description": "Upper-case ticker, e.g. AAPL, RELIANCE.NS or ^NSEI.",
       "maxLength": 20,
       "minLength": 1,
-      "pattern": "^[A-Z0-9][A-Z0-9.\\-^]{0,19}$",
+      "pattern": "^\\^?[A-Z0-9][A-Z0-9.\\-^]{0,19}$",
       "title": "Ticker",
       "type": "string"
     }

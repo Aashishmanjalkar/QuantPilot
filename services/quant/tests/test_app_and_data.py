@@ -65,6 +65,13 @@ def test_validate_normalizes_defaults(client: TestClient) -> None:
         ({"ticker": "aapl; drop"}, "ticker"),
         ({"entry": {"period": 1, "operator": "below", "threshold": 30}}, "entry.period"),
         ({"unknown": 1}, "unknown"),
+        (
+            {"entry": {"indicator": "breakout", "lookback": 1, "direction": "up"}},
+            "entry.lookback",
+        ),
+        ({"exit": {"indicator": "macd", "period": 14}}, "exit.indicator"),
+        ({"stop_loss": {"pct": 0}}, "stop_loss.pct"),
+        ({"stop_loss": {"pct": 60}}, "stop_loss.pct"),
     ],
 )
 def test_validate_rejects_invalid(client: TestClient, overrides: dict[str, Any], path: str) -> None:
@@ -160,6 +167,36 @@ def test_generated_schema_is_current() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_validate_reports_only_the_meant_condition_branch(client: TestClient) -> None:
+    entry = {"indicator": "breakout", "lookback": 1, "direction": "sideways"}
+    res = client.post("/strategies/validate", json=demo_strategy(entry=entry))
+    paths = sorted(d["path"] for d in res.json()["error"]["details"])
+    assert paths == ["entry.direction", "entry.lookback"]
+
+
+def test_backtest_breakout_on_fixture(client: TestClient) -> None:
+    strategy = demo_strategy(
+        name="Channel breakout",
+        start_date="2022-06-01",
+        entry={"indicator": "breakout", "lookback": 55, "direction": "up"},
+        exit={"indicator": "breakout", "lookback": 20, "direction": "down"},
+    )
+    res = client.post("/backtest", json={"strategy": strategy})
+    assert res.status_code == 200
+    result = BacktestResult.model_validate(res.json())
+    assert result.assumptions.warmup_bars >= 55
+    # Warm-up covers the longest channel, so its level exists from the first window bar.
+    assert result.breakout_levels[0].lookback == 55
+    assert result.breakout_levels[0].values[0] is not None
+    assert result.rsi == []
+
+
+def test_validate_stop_loss_is_optional(client: TestClient) -> None:
+    assert client.post("/strategies/validate", json=demo_strategy()).json()["stop_loss"] is None
+    res = client.post("/strategies/validate", json=demo_strategy(stop_loss={"pct": 5}))
+    assert res.json()["stop_loss"] == {"kind": "percent_below_entry", "pct": 5.0}
 
 
 def test_backtest_fetches_warmup_history(client: TestClient) -> None:
@@ -264,3 +301,77 @@ def test_parse_lookup_keeps_tradeable_valid_symbols_in_order() -> None:
         {"symbol": "TATASTEEL.BO", "name": "TATASTEEL.BO", "exchange": "BSE", "type": "equity"},
     ]
     assert parse_lookup(None, 5) == []
+
+
+def test_parse_lookup_keeps_index_tickers() -> None:
+    found = pd.DataFrame(
+        {"exchange": ["NSI"], "quoteType": ["index"], "shortName": ["NIFTY 50"]},
+        index=pd.Index(["^NSEI"]),
+    )
+    assert [m.symbol for m in parse_lookup(found, limit=5)] == ["^NSEI"]
+
+
+@pytest.mark.parametrize("ticker", ["^NSEI", "^GSPC", "RELIANCE.NS", "BRK-B"])
+def test_validate_accepts_index_and_listed_tickers(client: TestClient, ticker: str) -> None:
+    res = client.post("/strategies/validate", json=demo_strategy(ticker=ticker))
+    assert res.status_code == 200
+    assert res.json()["ticker"] == ticker
+
+
+@pytest.mark.parametrize("ticker", ["^", "^^NSEI", "nsei", "^NSEI X"])
+def test_validate_rejects_malformed_tickers(client: TestClient, ticker: str) -> None:
+    res = client.post("/strategies/validate", json=demo_strategy(ticker=ticker))
+    assert res.status_code == 422
+
+
+def test_bars_returns_fixture_bars_within_inclusive_range(client: TestClient) -> None:
+    res = client.get("/bars", params={"ticker": "DEMO", "start": "2022-01-03", "end": "2022-01-04"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ticker"] == "DEMO"
+    assert body["data_source"] == "fixture"
+    # Values copied from fixtures/bars/DEMO.csv (the first two rows).
+    assert body["bars"] == [
+        {
+            "date": "2022-01-03",
+            "open": 100.0636,
+            "high": 100.8948,
+            "low": 99.4621,
+            "close": 100.2813,
+            "volume": 1448780.0,
+        },
+        {
+            "date": "2022-01-04",
+            "open": 104.2252,
+            "high": 105.1016,
+            "low": 103.4423,
+            "close": 104.4478,
+            "volume": 1895883.0,
+        },
+    ]
+
+
+def test_bars_unknown_ticker_is_no_data(client: TestClient) -> None:
+    res = client.get(
+        "/bars", params={"ticker": "NOSUCH", "start": "2022-01-01", "end": "2022-02-01"}
+    )
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "no_data"
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"start": "2022-01-01", "end": "2022-02-01"},
+        {"ticker": "demo", "start": "2022-01-01", "end": "2022-02-01"},
+        {"ticker": "DEMO", "start": "2022-02-01", "end": "2022-01-01"},
+        {"ticker": "DEMO", "start": "1990-01-01", "end": "2022-01-01"},
+        {"ticker": "DEMO", "start": "not-a-date", "end": "2022-01-01"},
+    ],
+)
+def test_bars_rejects_bad_query(client: TestClient, params: dict[str, Any]) -> None:
+    res = client.get("/bars", params=params)
+    assert res.status_code == 422
+    error = res.json()["error"]
+    assert error["code"] == "validation_error"
+    assert error["message"] != "Strategy is invalid"

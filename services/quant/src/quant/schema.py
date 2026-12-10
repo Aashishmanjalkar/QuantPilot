@@ -31,6 +31,36 @@ class RsiCondition(_Model):
     threshold: float = Field(ge=0, le=100)
 
 
+class BreakoutCondition(_Model):
+    """True on a bar when its close breaks out of the channel of the previous `lookback` bars.
+
+    `up`: close above the highest high of the previous `lookback` bars (the bar itself
+    excluded). `down`: close below the lowest low of the previous `lookback` bars.
+    """
+
+    indicator: Literal["breakout"]
+    lookback: int = Field(ge=2, le=250, description="Channel length in bars, excluding the bar.")
+    direction: Literal["up", "down"]
+
+
+# A plain (non-discriminated) union: a condition without `indicator` stays an RSI
+# condition, so strategies stored before breakouts existed remain valid.
+Condition = RsiCondition | BreakoutCondition
+CONDITION_MODELS = ("RsiCondition", "BreakoutCondition")
+
+
+class StopLoss(_Model):
+    """Sell when the price falls `pct` percent below the entry fill price.
+
+    The stop order rests from the entry fill on. It triggers on the first bar whose low
+    reaches the stop price and fills at the stop price, or at that bar's open if the bar
+    opens below it (a gap), with the usual adverse slippage and commission.
+    """
+
+    kind: Literal["percent_below_entry"] = "percent_below_entry"
+    pct: float = Field(gt=0, le=50, description="Percent below the entry fill price.")
+
+
 class PositionSizing(_Model):
     kind: Literal["fraction_of_equity"] = "fraction_of_equity"
     fraction: float = Field(
@@ -53,24 +83,29 @@ class Costs(_Model):
     )
 
 
+# Yahoo-style ticker; an index ticker starts with "^" (e.g. ^NSEI for Nifty 50).
+TICKER_PATTERN = r"^\^?[A-Z0-9][A-Z0-9.\-^]{0,19}$"
+
+
 class Strategy(_Model):
-    """A long-only single-ticker strategy driven by RSI entry/exit conditions."""
+    """A long-only single-ticker strategy driven by RSI or breakout entry/exit conditions."""
 
     schema_version: Literal[1] = SCHEMA_VERSION
     name: str = Field(min_length=1, max_length=100)
     ticker: str = Field(
         min_length=1,
         max_length=20,
-        pattern=r"^[A-Z0-9][A-Z0-9.\-^]{0,19}$",
-        description="Upper-case ticker, e.g. AAPL or RELIANCE.NS.",
+        pattern=TICKER_PATTERN,
+        description="Upper-case ticker, e.g. AAPL, RELIANCE.NS or ^NSEI.",
     )
     start_date: dt.date
     end_date: dt.date
     initial_capital: float = Field(gt=0, le=1e12)
-    entry: RsiCondition
-    exit: RsiCondition
+    entry: Condition
+    exit: Condition
     position_sizing: PositionSizing = PositionSizing()
     costs: Costs = Costs()
+    stop_loss: StopLoss | None = Field(default=None, description="Optional; null for none.")
 
     @model_validator(mode="after")
     def _check_dates(self) -> Strategy:
@@ -87,12 +122,51 @@ class Trade(_Model):
     quantity: float
     pnl: float | None = Field(description="Net of costs; null while the trade is open.")
     return_pct: float | None
+    exit_reason: Literal["signal", "stop_loss"] | None = Field(
+        default=None,
+        description="Why the trade closed; null while open or in older stored results.",
+    )
 
 
 class EquityPoint(_Model):
     date: dt.date
     equity: float
     benchmark: float
+
+
+class PriceBar(_Model):
+    """One daily OHLCV bar of the backtest window, as the engine saw it."""
+
+    date: dt.date
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+
+class PriceHistory(_Model):
+    """Daily bars for one ticker, for charts. Served by GET /bars."""
+
+    ticker: str
+    data_source: str
+    bars: list[PriceBar]
+
+
+class RsiSeries(_Model):
+    """RSI the strategy's signals used, one value per price bar (null before it is defined)."""
+
+    period: int
+    values: list[float | None]
+
+
+class BreakoutSeries(_Model):
+    """The channel level a breakout condition compares the close with, one value per price
+    bar (null before `lookback` earlier bars exist)."""
+
+    lookback: int
+    direction: Literal["up", "down"]
+    values: list[float | None]
 
 
 class Metrics(_Model):
@@ -120,6 +194,9 @@ class BacktestAssumptions(_Model):
     open_position_valuation: Literal["last_close_before_exit_costs"] = (
         "last_close_before_exit_costs"
     )
+    stop_loss_pct: float | None = Field(
+        default=None, description="Stop loss percent below the entry fill; null for none."
+    )
 
 
 class BacktestResult(_Model):
@@ -131,6 +208,18 @@ class BacktestResult(_Model):
     metrics: Metrics
     trades: list[Trade]
     equity_curve: list[EquityPoint]
+    price_bars: list[PriceBar] = Field(
+        default_factory=list,
+        description="Daily OHLCV bars of the window; empty in results stored before it existed.",
+    )
+    rsi: list[RsiSeries] = Field(
+        default_factory=list,
+        description="One series per distinct entry/exit RSI period, aligned with price_bars.",
+    )
+    breakout_levels: list[BreakoutSeries] = Field(
+        default_factory=list,
+        description="One series per distinct breakout condition, aligned with price_bars.",
+    )
     assumptions: BacktestAssumptions
 
 

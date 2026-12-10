@@ -17,6 +17,10 @@ export const backtestResultSchema = z
           .literal("split_and_dividend_adjusted")
           .default("split_and_dividend_adjusted"),
         slippage_bps: z.number(),
+        stop_loss_pct: z
+          .union([z.number(), z.null()])
+          .describe("Stop loss percent below the entry fill; null for none.")
+          .default(null),
         warmup_bars: z
           .number()
           .int()
@@ -25,6 +29,21 @@ export const backtestResultSchema = z
       })
       .strict(),
     bars: z.number().int(),
+    breakout_levels: z
+      .array(
+        z
+          .object({
+            direction: z.enum(["up", "down"]),
+            lookback: z.number().int(),
+            values: z.array(z.union([z.number(), z.null()])),
+          })
+          .strict()
+          .describe(
+            "The channel level a breakout condition compares the close with, one value per price\nbar (null before `lookback` earlier bars exist).",
+          ),
+      )
+      .describe("One series per distinct breakout condition, aligned with price_bars.")
+      .optional(),
     end_date: z.string().date(),
     equity_curve: z.array(
       z.object({ benchmark: z.number(), date: z.string().date(), equity: z.number() }).strict(),
@@ -44,6 +63,33 @@ export const backtestResultSchema = z
         win_rate_pct: z.union([z.number(), z.null()]),
       })
       .strict(),
+    price_bars: z
+      .array(
+        z
+          .object({
+            close: z.number(),
+            date: z.string().date(),
+            high: z.number(),
+            low: z.number(),
+            open: z.number(),
+            volume: z.number(),
+          })
+          .strict()
+          .describe("One daily OHLCV bar of the backtest window, as the engine saw it."),
+      )
+      .describe("Daily OHLCV bars of the window; empty in results stored before it existed.")
+      .optional(),
+    rsi: z
+      .array(
+        z
+          .object({ period: z.number().int(), values: z.array(z.union([z.number(), z.null()])) })
+          .strict()
+          .describe(
+            "RSI the strategy's signals used, one value per price bar (null before it is defined).",
+          ),
+      )
+      .describe("One series per distinct entry/exit RSI period, aligned with price_bars.")
+      .optional(),
     schema_version: z.literal(1).default(1),
     start_date: z.string().date(),
     ticker: z.string(),
@@ -54,6 +100,10 @@ export const backtestResultSchema = z
           entry_price: z.number().describe("Fill price including slippage."),
           exit_date: z.union([z.string().date(), z.null()]),
           exit_price: z.union([z.number(), z.null()]),
+          exit_reason: z
+            .union([z.enum(["signal", "stop_loss"]), z.null()])
+            .describe("Why the trade closed; null while open or in older stored results.")
+            .default(null),
           pnl: z
             .union([z.number(), z.null()])
             .describe("Net of costs; null while the trade is open."),

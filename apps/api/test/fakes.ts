@@ -44,6 +44,7 @@ export const sampleResult: BacktestResult = {
     data_source: "fixture",
     warmup_bars: 0,
     open_position_valuation: "last_close_before_exit_costs",
+    stop_loss_pct: null,
   },
 };
 
@@ -102,6 +103,9 @@ export function fakeQuant(overrides: Partial<QuantClient> = {}): QuantClient {
       return sampleResult;
     },
     async searchSymbols() {
+      return [];
+    },
+    async getBars() {
       return [];
     },
     ...overrides,

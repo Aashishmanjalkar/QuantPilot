@@ -39,6 +39,19 @@
           "title": "Slippage Bps",
           "type": "number"
         },
+        "stop_loss_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stop loss percent below the entry fill; null for none.",
+          "title": "Stop Loss Pct"
+        },
         "warmup_bars": {
           "description": "Bars before start_date used only to warm up indicators.",
           "minimum": 0,
@@ -53,6 +66,45 @@
         "warmup_bars"
       ],
       "title": "BacktestAssumptions",
+      "type": "object"
+    },
+    "BreakoutSeries": {
+      "additionalProperties": false,
+      "description": "The channel level a breakout condition compares the close with, one value per price\nbar (null before `lookback` earlier bars exist).",
+      "properties": {
+        "direction": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "lookback": {
+          "title": "Lookback",
+          "type": "integer"
+        },
+        "values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "lookback",
+        "direction",
+        "values"
+      ],
+      "title": "BreakoutSeries",
       "type": "object"
     },
     "EquityPoint": {
@@ -149,6 +201,77 @@
       "title": "Metrics",
       "type": "object"
     },
+    "PriceBar": {
+      "additionalProperties": false,
+      "description": "One daily OHLCV bar of the backtest window, as the engine saw it.",
+      "properties": {
+        "close": {
+          "title": "Close",
+          "type": "number"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "high": {
+          "title": "High",
+          "type": "number"
+        },
+        "low": {
+          "title": "Low",
+          "type": "number"
+        },
+        "open": {
+          "title": "Open",
+          "type": "number"
+        },
+        "volume": {
+          "title": "Volume",
+          "type": "number"
+        }
+      },
+      "required": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "title": "PriceBar",
+      "type": "object"
+    },
+    "RsiSeries": {
+      "additionalProperties": false,
+      "description": "RSI the strategy's signals used, one value per price bar (null before it is defined).",
+      "properties": {
+        "period": {
+          "title": "Period",
+          "type": "integer"
+        },
+        "values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "period",
+        "values"
+      ],
+      "title": "RsiSeries",
+      "type": "object"
+    },
     "Trade": {
       "additionalProperties": false,
       "properties": {
@@ -184,6 +307,23 @@
             }
           ],
           "title": "Exit Price"
+        },
+        "exit_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "signal",
+                "stop_loss"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the trade closed; null while open or in older stored results.",
+          "title": "Exit Reason"
         },
         "pnl": {
           "anyOf": [
@@ -235,6 +375,14 @@
       "title": "Bars",
       "type": "integer"
     },
+    "breakout_levels": {
+      "description": "One series per distinct breakout condition, aligned with price_bars.",
+      "items": {
+        "$ref": "#/$defs/BreakoutSeries"
+      },
+      "title": "Breakout Levels",
+      "type": "array"
+    },
     "end_date": {
       "format": "date",
       "title": "End Date",
@@ -249,6 +397,22 @@
     },
     "metrics": {
       "$ref": "#/$defs/Metrics"
+    },
+    "price_bars": {
+      "description": "Daily OHLCV bars of the window; empty in results stored before it existed.",
+      "items": {
+        "$ref": "#/$defs/PriceBar"
+      },
+      "title": "Price Bars",
+      "type": "array"
+    },
+    "rsi": {
+      "description": "One series per distinct entry/exit RSI period, aligned with price_bars.",
+      "items": {
+        "$ref": "#/$defs/RsiSeries"
+      },
+      "title": "Rsi",
+      "type": "array"
     },
     "schema_version": {
       "const": 1,

@@ -20,12 +20,14 @@ import pandas as pd
 import psycopg
 from pydantic import BaseModel
 
+from quant.schema import TICKER_PATTERN
+
 log = logging.getLogger(__name__)
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 
 # Same shape the strategy schema accepts for `ticker`; matches outside it are dropped.
-TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9.\-^]{0,19}$")
+TICKER_RE = re.compile(TICKER_PATTERN)
 SEARCHABLE_TYPES = {"equity", "etf", "index"}
 EXCHANGE_NAMES = {
     "NSI": "NSE",
@@ -177,7 +179,7 @@ def parse_lookup(found: pd.DataFrame | None, limit: int) -> list[SymbolMatch]:
     for symbol, row in found.iterrows():
         sym = str(symbol).strip().upper()
         kind = str(row.get("quoteType", "")).lower()
-        if sym in seen or kind not in SEARCHABLE_TYPES or not TICKER_PATTERN.match(sym):
+        if sym in seen or kind not in SEARCHABLE_TYPES or not TICKER_RE.match(sym):
             continue
         name = row.get("shortName")
         exchange = str(row.get("exchange", "") or "")
