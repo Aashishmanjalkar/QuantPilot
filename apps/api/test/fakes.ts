@@ -108,6 +108,22 @@ export function fakeQuant(overrides: Partial<QuantClient> = {}): QuantClient {
     async getBars() {
       return [];
     },
+    async scanBreakout(p) {
+      return {
+        universe: p.universe,
+        universe_name: "Nifty 200",
+        as_of: p.asOf,
+        lookback: p.lookback,
+        near_pct: p.nearPct,
+        min_volume_ratio: p.minVolumeRatio,
+        volume_window: 20,
+        data_source: "fixture",
+        scanned: 0,
+        broke_out: [],
+        near: [],
+        skipped: [],
+      };
+    },
     ...overrides,
   };
 }

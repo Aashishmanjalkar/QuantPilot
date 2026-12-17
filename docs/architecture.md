@@ -45,8 +45,18 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
 - The BullMQ worker runs inside the `apps/api` process (`RUN_WORKER=true`); two attempts for
   retryable failures (quant timeout/5xx), none for input errors (quant 4xx).
 - `services/quant` endpoints: `GET /health`, `POST /strategies/validate`, `POST /backtest`,
-  `GET /symbols/search`, and `GET /bars?ticker&start&end` (daily bars for charts, at most
-  ~20 years per request).
+  `GET /symbols/search`, `GET /bars?ticker&start&end` (daily bars for charts, at most
+  ~20 years per request), and `GET /scan/breakout?as_of&universe&lookback&near_pct&min_volume_ratio`.
+- Breakout scanner (`apps/web` `/scanner`, via `apps/api` `GET /api/scans/breakout`): for each
+  stock of a universe (only `nifty200`, stored in `services/quant` `universes.py`), classifies
+  the last trading day on or before `as_of` as *broke out* (close above the previous
+  `lookback`-day high, the breakout entry's own test, on at least `min_volume_ratio` times the
+  20-day average volume) or *near* (at most `near_pct` below that high). It uses no bars after
+  that day (QP-STD-003). Tickers are fetched 8 at a time and cached like any bars; provider
+  failures are retried once, and the scan fails (502 → API 503) only if every fetch failed.
+  The universe is today's membership applied to every date (survivorship bias, stated in the
+  UI). A result's Backtest link opens `/strategies/breakout?ticker&start&lookback`, which runs
+  from the scan day to today with the same entry channel.
 - Market home (`apps/web` `/`): charts daily closes for `?symbol=` (default `^NSEI`, Nifty 50)
   via `apps/api` `GET /api/market/bars?symbol&range` (`1M`/`3M`/`6M`/`1Y`/`5Y`, ending today;
   `404 no_data` when the provider has none). A top-bar search opens any ticker's chart; the

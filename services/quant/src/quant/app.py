@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import math
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal
 
@@ -28,6 +29,7 @@ from quant.data import (
     YFinanceProvider,
 )
 from quant.engine import run_backtest, warmup_bars_needed
+from quant.scanner import VOLUME_WINDOW, BreakoutScan, run_scan
 from quant.schema import (
     CONDITION_MODELS,
     TICKER_PATTERN,
@@ -37,6 +39,7 @@ from quant.schema import (
     PriceHistory,
     Strategy,
 )
+from quant.universes import UNIVERSES, Universe
 
 log = logging.getLogger("quant")
 
@@ -62,6 +65,8 @@ def build_provider(settings: Settings) -> DataProvider:
 
 # Longest span GET /bars serves in one request (about 20 years of daily bars).
 MAX_HISTORY_DAYS = 366 * 20
+# Earliest date a scan may look at.
+MIN_SCAN_DATE = dt.date(2000, 1, 1)
 
 
 class QueryError(Exception):
@@ -116,7 +121,15 @@ def _error(status: int, code: str, message: str, details: Any = None) -> JSONRes
     return JSONResponse(status_code=status, content={"error": body})
 
 
-def create_app(provider: DataProvider | None = None) -> FastAPI:
+def _utc_today() -> dt.date:
+    return dt.datetime.now(dt.UTC).date()
+
+
+def create_app(
+    provider: DataProvider | None = None,
+    universes: Mapping[str, Universe] = UNIVERSES,
+    today: Callable[[], dt.date] = _utc_today,
+) -> FastAPI:
     data = provider if provider is not None else build_provider(Settings())
     app = FastAPI(title="QuantPilot quant service", version="0.1.0")
 
@@ -193,5 +206,32 @@ def create_app(provider: DataProvider | None = None) -> FastAPI:
         if not (bars.index >= pd.Timestamp(s.start_date)).any():
             raise DataError(f"no price data for {s.ticker} in the requested range")
         return run_backtest(s, bars, data_source=data.name)
+
+    @app.get("/scan/breakout")
+    def scan_breakout(
+        as_of: dt.date,
+        universe: str = Query(default="nifty200", min_length=1, max_length=30),
+        lookback: int = Query(default=20, ge=2, le=250),
+        near_pct: float = Query(default=3.0, ge=0, le=20),
+        min_volume_ratio: float = Query(default=1.5, ge=0, le=10),
+    ) -> BreakoutScan:
+        u = universes.get(universe)
+        if u is None:
+            raise QueryError(f"unknown universe; expected one of {sorted(universes)}")
+        if as_of > today():
+            raise QueryError("as_of must not be in the future")
+        if as_of < MIN_SCAN_DATE:
+            raise QueryError(f"as_of must be on or after {MIN_SCAN_DATE.isoformat()}")
+        return run_scan(
+            data,
+            u.key,
+            u.name,
+            u.tickers,
+            as_of=as_of,
+            fetch_start=as_of - warmup_days(max(lookback, VOLUME_WINDOW) + 1),
+            lookback=lookback,
+            near_pct=near_pct,
+            min_volume_ratio=min_volume_ratio,
+        )
 
     return app

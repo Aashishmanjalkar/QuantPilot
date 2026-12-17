@@ -251,3 +251,72 @@ describe("GET /api/market/bars", () => {
     expect(res.body.error.code).toBe("market_data_unavailable");
   });
 });
+
+describe("GET /api/scans/breakout", () => {
+  it("passes defaults to quant and returns the scan", async () => {
+    const { app } = setup();
+    const res = await request(app).get("/api/scans/breakout").query({ asOf: "2021-06-01" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      universe: "nifty200",
+      as_of: "2021-06-01",
+      lookback: 20,
+      near_pct: 3,
+      min_volume_ratio: 1.5,
+    });
+    expect(res.headers["cache-control"]).toBe("public, max-age=300");
+  });
+
+  it("coerces numeric parameters", async () => {
+    const { app } = setup();
+    const res = await request(app)
+      .get("/api/scans/breakout")
+      .query({ asOf: "2021-06-01", lookback: "55", nearPct: "5", minVolumeRatio: "0" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ lookback: 55, near_pct: 5, min_volume_ratio: 0 });
+  });
+
+  it.each([
+    {},
+    { asOf: "June 2021" },
+    { asOf: "2021-13-45" },
+    { asOf: "2021-06-01", universe: "sp500" },
+    { asOf: "2021-06-01", lookback: "1" },
+    { asOf: "2021-06-01", nearPct: "-1" },
+    { asOf: "2021-06-01", minVolumeRatio: "x" },
+  ])("rejects an invalid query %o", async (query) => {
+    const scanBreakout = vi.fn();
+    const { app } = setup({ scanBreakout });
+    const res = await request(app).get("/api/scans/breakout").query(query);
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe("validation_error");
+    expect(scanBreakout).not.toHaveBeenCalled();
+  });
+
+  it("relays quant's date validation message", async () => {
+    const { app } = setup({
+      scanBreakout: async () => {
+        throw new QuantError("as_of must not be in the future", 422, "validation_error", false);
+      },
+    });
+    const res = await request(app).get("/api/scans/breakout").query({ asOf: "2030-01-01" });
+    expect(res.status).toBe(422);
+    expect(res.body.error.message).toBe("as_of must not be in the future");
+  });
+
+  it("returns 503 when the scan fails upstream", async () => {
+    const { app } = setup({
+      scanBreakout: async () => {
+        throw new QuantError(
+          "market data provider request failed",
+          502,
+          "data_provider_error",
+          true,
+        );
+      },
+    });
+    const res = await request(app).get("/api/scans/breakout").query({ asOf: "2021-06-01" });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe("scan_unavailable");
+  });
+});

@@ -13,6 +13,20 @@ export const marketBarsQuery = z.object({
   range: z.enum(chartRanges).default("1Y"),
 });
 
+/** Universes the breakout scanner offers (defined in services/quant `universes.py`). */
+export const SCAN_UNIVERSES = ["nifty200"] as const;
+
+export const breakoutScanQuery = z.object({
+  universe: z.enum(SCAN_UNIVERSES).default("nifty200"),
+  asOf: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a date as YYYY-MM-DD")
+    .refine((s) => !Number.isNaN(Date.parse(s)), "Invalid date"),
+  lookback: z.coerce.number().int().min(2).max(250).default(20),
+  nearPct: z.coerce.number().min(0).max(20).default(3),
+  minVolumeRatio: z.coerce.number().min(0).max(10).default(1.5),
+});
+
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Inclusive [start, end] dates (UTC, YYYY-MM-DD) covering `range` up to `today`. */

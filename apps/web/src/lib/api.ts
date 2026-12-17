@@ -136,6 +136,58 @@ export async function getMarketBars(
   return parseResponse(res, marketBarsSchema);
 }
 
+const scanRowSchema = z.object({
+  ticker: z.string(),
+  date: z.string(),
+  close: z.number(),
+  resistance: z.number(),
+  support: z.number(),
+  distance_pct: z.number(),
+  channel_pct: z.number(),
+  volume_ratio: z.number().nullable(),
+});
+export type ScanRow = z.infer<typeof scanRowSchema>;
+const breakoutScanSchema = z.object({
+  universe: z.string(),
+  universe_name: z.string(),
+  as_of: z.string(),
+  lookback: z.number(),
+  near_pct: z.number(),
+  min_volume_ratio: z.number(),
+  volume_window: z.number(),
+  data_source: z.string(),
+  scanned: z.number(),
+  broke_out: z.array(scanRowSchema),
+  near: z.array(scanRowSchema),
+  skipped: z.array(z.object({ ticker: z.string(), reason: z.string() })),
+});
+export type BreakoutScan = z.infer<typeof breakoutScanSchema>;
+
+export interface BreakoutScanParams {
+  asOf: string;
+  lookback: string;
+  nearPct: string;
+  minVolumeRatio: string;
+}
+
+/** Nifty 200 stocks that broke out, or sat just below resistance, as of a past date. */
+export async function scanBreakouts(
+  params: BreakoutScanParams,
+  signal?: AbortSignal,
+): Promise<BreakoutScan> {
+  const url = new URL(`${API_URL}/api/scans/breakout`);
+  url.searchParams.set("universe", "nifty200");
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value.trim());
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new ApiError({ code: "network_error", message: "Cannot reach the QuantPilot API" });
+  }
+  return parseResponse(res, breakoutScanSchema);
+}
+
 const socketMessage = z.object({ type: z.literal("run"), run: runSchema });
 
 /** Subscribes to run updates. Returns an unsubscribe function. */

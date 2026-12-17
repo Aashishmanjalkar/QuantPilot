@@ -46,6 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <nav className="topbar-nav" aria-label="Main">
               <Link href="/">Markets</Link>
               <Link href="/strategies">Strategies</Link>
+              <Link href="/scanner">Scanner</Link>
             </nav>
             <ThemeToggle />
           </div>
