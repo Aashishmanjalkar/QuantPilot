@@ -6,7 +6,7 @@ import { ApiError, createBacktest, type ApiErrorBody, type SymbolMatch } from "@
 import {
   fieldLabel,
   formToStrategy,
-  initialFormValues,
+  prefilledFormValues,
   type StrategyFormValues,
   type StrategyKind,
 } from "@/lib/strategyForm";
@@ -165,15 +165,24 @@ function years(start: string, end: string): string {
 export function StrategyForm({
   kind = "rsi",
   initialTicker,
+  initialStart,
+  initialLookback,
 }: {
   kind?: StrategyKind;
   initialTicker?: string;
+  /** YYYY-MM-DD; with it the backtest runs from this date to today. */
+  initialStart?: string;
+  /** Entry channel length in days, e.g. from the scanner. */
+  initialLookback?: string;
 }) {
   const router = useRouter();
-  const [values, setValues] = useState<StrategyFormValues>(() => {
-    const initial = initialFormValues(kind);
-    return initialTicker ? { ...initial, ticker: initialTicker } : initial;
-  });
+  const [values, setValues] = useState<StrategyFormValues>(() =>
+    prefilledFormValues(
+      kind,
+      { ticker: initialTicker, start: initialStart, lookback: initialLookback },
+      new Date(),
+    ),
+  );
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // The picked instrument, kept only while the ticker field still holds its symbol.

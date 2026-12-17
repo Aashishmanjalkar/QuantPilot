@@ -45,6 +45,33 @@ export function initialFormValues(kind: StrategyKind): StrategyFormValues {
     : defaultFormValues;
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Starting values with an optional ticker and start date from the URL (e.g. a scanner
+ * pick). A valid start date that lies before `today` runs the backtest from it to
+ * `today`, so the result shows what happened after the setup; anything else is ignored.
+ */
+export function prefilledFormValues(
+  kind: StrategyKind,
+  prefill: { ticker?: string; start?: string; lookback?: string },
+  today: Date,
+): StrategyFormValues {
+  const values = { ...initialFormValues(kind) };
+  if (prefill.ticker) values.ticker = prefill.ticker;
+  // The scanner's channel length, so the backtest's entry fires on the same breakout.
+  if (prefill.lookback && /^\d{1,3}$/.test(prefill.lookback)) {
+    values.entryLookback = prefill.lookback;
+  }
+  const end = today.toISOString().slice(0, 10);
+  const start = prefill.start;
+  if (start && ISO_DATE.test(start) && !Number.isNaN(Date.parse(start)) && start < end) {
+    values.startDate = start;
+    values.endDate = end;
+  }
+  return values;
+}
+
 /**
  * Maps the form to a strategy definition. The schema (owned by services/quant) and the
  * API do the validation; this only converts types.

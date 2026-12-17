@@ -6,6 +6,7 @@ import {
   fieldLabel,
   formToStrategy,
   initialFormValues,
+  prefilledFormValues,
   strategyKind,
 } from "./strategyForm";
 import { pct } from "./format";
@@ -73,4 +74,32 @@ describe("helpers", () => {
     expect(pct(-3)).toBe("-3.00%");
     expect(pct(null)).toBe("—");
   });
+});
+
+describe("prefilledFormValues", () => {
+  const today = new Date("2026-12-17T08:00:00Z");
+
+  it("runs from a scanner pick's date to today", () => {
+    const v = prefilledFormValues(
+      "breakout",
+      { ticker: "TCS.NS", start: "2021-06-01", lookback: "55" },
+      today,
+    );
+    expect(v).toMatchObject({
+      name: "Channel breakout",
+      ticker: "TCS.NS",
+      startDate: "2021-06-01",
+      endDate: "2026-12-17",
+      entryLookback: "55",
+    });
+  });
+
+  it.each(["", "June 2021", "2021-13-45", "2026-12-17", "2027-01-01"])(
+    "keeps the default dates for start %j",
+    (start) => {
+      const v = prefilledFormValues("breakout", { start }, today);
+      expect(v.startDate).toBe(defaultFormValues.startDate);
+      expect(v.endDate).toBe(defaultFormValues.endDate);
+    },
+  );
 });

@@ -3,7 +3,7 @@ import cors from "cors";
 import express, { type Express } from "express";
 import { z } from "zod";
 import { errorHandler, HttpError, zodDetails } from "./errors";
-import { marketBarsQuery, rangeDates } from "./market";
+import { breakoutScanQuery, marketBarsQuery, rangeDates } from "./market";
 import type { Enqueuer } from "./queue";
 import { QuantError, type QuantClient } from "./quantClient";
 import type { RunStore } from "./store";
@@ -95,6 +95,24 @@ export function createApp(deps: AppDeps): Express {
       throw new HttpError(503, "market_data_unavailable", "Market data is unavailable");
     }
     res.set("cache-control", "public, max-age=300").json({ symbol, range, start, end, bars });
+  });
+
+  app.get("/api/scans/breakout", async (req, res) => {
+    const query = breakoutScanQuery.safeParse(req.query);
+    if (!query.success) {
+      throw new HttpError(422, "validation_error", "Query is invalid", zodDetails(query.error));
+    }
+    let scan;
+    try {
+      scan = await deps.quant.scanBreakout(query.data);
+    } catch (err) {
+      // Quant rejects dates in the future or before 2000 with a readable message.
+      if (err instanceof QuantError && err.status === 422) {
+        throw new HttpError(422, "validation_error", err.message, err.details);
+      }
+      throw new HttpError(503, "scan_unavailable", "The breakout scan is unavailable");
+    }
+    res.set("cache-control", "public, max-age=300").json(scan);
   });
 
   app.get("/api/backtests/:id", async (req, res) => {

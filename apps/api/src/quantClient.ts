@@ -52,12 +52,52 @@ const priceHistorySchema = z.object({
   bars: z.array(priceBarSchema),
 });
 
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const scanRowSchema = z.object({
+  ticker: z.string(),
+  date: isoDate,
+  close: z.number(),
+  resistance: z.number(),
+  support: z.number(),
+  distance_pct: z.number(),
+  channel_pct: z.number(),
+  volume_ratio: z.number().nullable(),
+});
+export const breakoutScanSchema = z.object({
+  universe: z.string(),
+  universe_name: z.string(),
+  as_of: isoDate,
+  lookback: z.number().int(),
+  near_pct: z.number(),
+  min_volume_ratio: z.number(),
+  volume_window: z.number().int(),
+  data_source: z.string(),
+  scanned: z.number().int(),
+  broke_out: z.array(scanRowSchema),
+  near: z.array(scanRowSchema),
+  skipped: z.array(z.object({ ticker: z.string(), reason: z.string() })),
+});
+export type BreakoutScan = z.infer<typeof breakoutScanSchema>;
+
+export interface BreakoutScanParams {
+  universe: string;
+  asOf: string;
+  lookback: number;
+  nearPct: number;
+  minVolumeRatio: number;
+}
+
+/** A scan fetches ~200 tickers; the first run of a date is slow until bars are cached. */
+const SCAN_TIMEOUT_MS = 180_000;
+
 export interface QuantClient {
   validate(strategy: unknown): Promise<Strategy>;
   backtest(strategy: Strategy): Promise<BacktestResult>;
   searchSymbols(query: string, limit: number): Promise<SymbolMatch[]>;
   /** Daily bars with start <= date <= end (YYYY-MM-DD), ascending. */
   getBars(ticker: string, start: string, end: string): Promise<PriceBar[]>;
+  /** Breakouts and near-breakouts across a universe as of a date. */
+  scanBreakout(params: BreakoutScanParams): Promise<BreakoutScan>;
 }
 
 export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClient {
@@ -122,6 +162,16 @@ export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClie
       url.searchParams.set("end", end);
       const json = await request(url, { method: "GET" }, Math.min(timeoutMs, 20_000));
       return parseOrThrow(priceHistorySchema, json, "price history").bars;
+    },
+    async scanBreakout(p) {
+      const url = new URL("/scan/breakout", baseUrl);
+      url.searchParams.set("universe", p.universe);
+      url.searchParams.set("as_of", p.asOf);
+      url.searchParams.set("lookback", String(p.lookback));
+      url.searchParams.set("near_pct", String(p.nearPct));
+      url.searchParams.set("min_volume_ratio", String(p.minVolumeRatio));
+      const json = await request(url, { method: "GET" }, Math.max(timeoutMs, SCAN_TIMEOUT_MS));
+      return parseOrThrow(breakoutScanSchema, json, "breakout scan");
     },
   };
 }
