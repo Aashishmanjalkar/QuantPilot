@@ -5,16 +5,20 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
+  isScanUniverse,
+  SCAN_UNIVERSES,
   scanBreakouts,
   type ApiErrorBody,
   type BreakoutScan,
   type BreakoutScanParams,
   type ScanRow,
+  type ScanUniverse,
 } from "@/lib/api";
 import { money, num, pct } from "@/lib/format";
 import { InfoTip } from "../InfoTip";
 
 const DEFAULTS: BreakoutScanParams = {
+  universe: "nifty200",
   asOf: "2021-06-01",
   lookback: "20",
   nearPct: "3",
@@ -27,10 +31,17 @@ const SKIP_REASONS: Record<string, string> = {
   provider_error: "the data provider failed",
 };
 
-export function ScannerView({ initialAsOf }: { initialAsOf?: string }) {
+export function ScannerView({
+  initialAsOf,
+  initialUniverse,
+}: {
+  initialAsOf?: string;
+  initialUniverse?: ScanUniverse;
+}) {
   const router = useRouter();
   const [params, setParams] = useState<BreakoutScanParams>({
     ...DEFAULTS,
+    universe: initialUniverse ?? DEFAULTS.universe,
     asOf: initialAsOf ?? DEFAULTS.asOf,
   });
   const [scan, setScan] = useState<BreakoutScan | null>(null);
@@ -45,8 +56,10 @@ export function ScannerView({ initialAsOf }: { initialAsOf?: string }) {
       abort.current = controller;
       setLoading(true);
       setError(null);
-      // Keep the date in the URL so "Back to scanner" returns to the same scan.
-      router.replace(`/scanner?asOf=${encodeURIComponent(p.asOf)}`, { scroll: false });
+      // Keep the date and universe in the URL so "Back to scanner" returns to the same scan.
+      router.replace(`/scanner?${new URLSearchParams({ asOf: p.asOf, universe: p.universe })}`, {
+        scroll: false,
+      });
       try {
         setScan(await scanBreakouts(p, controller.signal));
       } catch (err) {
@@ -62,13 +75,14 @@ export function ScannerView({ initialAsOf }: { initialAsOf?: string }) {
   );
 
   // Arriving with ?asOf= (e.g. back from a backtest form) re-runs that scan, once on mount.
-  const initial = useRef(initialAsOf);
+  const initial = useRef({ asOf: initialAsOf, universe: initialUniverse ?? DEFAULTS.universe });
   useEffect(() => {
-    if (initial.current) void run({ ...DEFAULTS, asOf: initial.current });
+    const { asOf, universe } = initial.current;
+    if (asOf) void run({ ...DEFAULTS, universe, asOf });
     return () => abort.current?.abort();
   }, [run]);
 
-  const set = (field: keyof BreakoutScanParams, value: string) =>
+  const set = (field: Exclude<keyof BreakoutScanParams, "universe">, value: string) =>
     setParams((p) => ({ ...p, [field]: value }));
 
   function onSubmit(event: FormEvent) {
@@ -80,6 +94,25 @@ export function ScannerView({ initialAsOf }: { initialAsOf?: string }) {
     <>
       <form className="card" onSubmit={onSubmit} noValidate aria-label="Scan settings">
         <div className="form-grid">
+          <label className="field span-2">
+            <span className="field-label">Stocks</span>
+            <span className="field-control">
+              <select
+                name="universe"
+                value={params.universe}
+                onChange={(e) => {
+                  const universe = e.target.value;
+                  if (isScanUniverse(universe)) setParams((p) => ({ ...p, universe }));
+                }}
+              >
+                {Object.entries(SCAN_UNIVERSES).map(([key, u]) => (
+                  <option key={key} value={key}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </label>
           <label className="field span-2">
             <span className="field-label">Scan date</span>
             <span className="field-control">
@@ -105,7 +138,6 @@ export function ScannerView({ initialAsOf }: { initialAsOf?: string }) {
               <span className="suffix">days</span>
             </span>
           </label>
-          <div className="field span-2" />
           <label className="field span-3">
             <span className="field-label">Near breakout: within</span>
             <span className="field-control">
@@ -148,7 +180,9 @@ export function ScannerView({ initialAsOf }: { initialAsOf?: string }) {
         </div>
         <div className="form-actions">
           <button type="submit" className="btn-primary" disabled={loading}>
-            {loading ? "Scanning 200 stocks…" : "Scan Nifty 200"}
+            {loading
+              ? `Scanning ${SCAN_UNIVERSES[params.universe].size} stocks…`
+              : `Scan ${SCAN_UNIVERSES[params.universe].name}`}
           </button>
           {loading && (
             <p className="muted-sm" role="status">
@@ -223,9 +257,9 @@ function ScanResults({ scan }: { scan: BreakoutScan }) {
         </details>
       )}
       <p className="muted-sm">
-        Membership is today&apos;s Nifty 200 applied to every date, so stocks that joined later are
-        skipped and stocks that left the index are missing (survivorship bias). Not investment
-        advice.
+        Membership is today&apos;s {scan.universe_name} applied to every date, so stocks that joined
+        later are skipped and stocks that left the index are missing (survivorship bias). Not
+        investment advice.
       </p>
     </>
   );

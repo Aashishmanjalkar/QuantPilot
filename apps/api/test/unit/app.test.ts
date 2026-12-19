@@ -267,6 +267,17 @@ describe("GET /api/scans/breakout", () => {
     expect(res.headers["cache-control"]).toBe("public, max-age=300");
   });
 
+  it("passes the Nifty 500 universe to quant", async () => {
+    const scanBreakout = vi.fn(fakeQuant().scanBreakout);
+    const { app } = setup({ scanBreakout });
+    const res = await request(app)
+      .get("/api/scans/breakout")
+      .query({ asOf: "2021-06-01", universe: "nifty500" });
+    expect(res.status).toBe(200);
+    expect(scanBreakout).toHaveBeenCalledWith(expect.objectContaining({ universe: "nifty500" }));
+    expect(res.body).toMatchObject({ universe: "nifty500", universe_name: "Nifty 500" });
+  });
+
   it("coerces numeric parameters", async () => {
     const { app } = setup();
     const res = await request(app)

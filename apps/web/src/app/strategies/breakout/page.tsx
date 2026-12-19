@@ -41,8 +41,9 @@ export default async function BreakoutStrategyPage({
           holding.
         </p>
         <p className="lede">
-          Not sure which stock? <Link href="/scanner">Scan the Nifty 200 for breakouts</Link> on any
-          past date.
+          Not sure which stock?{" "}
+          <Link href="/scanner">Scan the Nifty 200 or Nifty 500 for breakouts</Link> on any past
+          date.
         </p>
       </header>
       <StrategyForm

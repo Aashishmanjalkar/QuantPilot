@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from quant.app import create_app
 from quant.data import DataProviderError, FixtureProvider
 from quant.scanner import SkippedTicker, classify, run_scan
-from quant.universes import NIFTY_200, Universe
+from quant.universes import NIFTY_200, NIFTY_500, UNIVERSES, Universe
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bars"
 
@@ -104,6 +104,16 @@ def test_short_history_is_skipped() -> None:
 def test_nifty_200_tickers_are_nse_symbols() -> None:
     assert 190 <= len(NIFTY_200.tickers) <= 200
     assert all(t.endswith(".NS") for t in NIFTY_200.tickers)
+
+
+def test_nifty_500_tickers_are_nse_symbols() -> None:
+    # 500 constituents less the five whose symbol contains "&".
+    assert len(NIFTY_500.tickers) == 495
+    assert all(t.endswith(".NS") and "&" not in t for t in NIFTY_500.tickers)
+
+
+def test_scanner_offers_nifty_200_and_500() -> None:
+    assert set(UNIVERSES) == {"nifty200", "nifty500"}
 
 
 FIXTURE_UNIVERSE = {"test": Universe(key="test", name="Test", tickers=("DEMO", "NOPE"))}

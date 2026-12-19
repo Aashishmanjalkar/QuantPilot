@@ -163,20 +163,31 @@ const breakoutScanSchema = z.object({
 });
 export type BreakoutScan = z.infer<typeof breakoutScanSchema>;
 
+/** Universes the scanner offers; keys match `apps/api` SCAN_UNIVERSES. */
+export const SCAN_UNIVERSES = {
+  nifty200: { name: "Nifty 200", size: 200 },
+  nifty500: { name: "Nifty 500", size: 500 },
+} as const;
+export type ScanUniverse = keyof typeof SCAN_UNIVERSES;
+
+export function isScanUniverse(value: unknown): value is ScanUniverse {
+  return typeof value === "string" && Object.hasOwn(SCAN_UNIVERSES, value);
+}
+
 export interface BreakoutScanParams {
+  universe: ScanUniverse;
   asOf: string;
   lookback: string;
   nearPct: string;
   minVolumeRatio: string;
 }
 
-/** Nifty 200 stocks that broke out, or sat just below resistance, as of a past date. */
+/** Stocks of a universe that broke out, or sat just below resistance, as of a past date. */
 export async function scanBreakouts(
   params: BreakoutScanParams,
   signal?: AbortSignal,
 ): Promise<BreakoutScan> {
   const url = new URL(`${API_URL}/api/scans/breakout`);
-  url.searchParams.set("universe", "nifty200");
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value.trim());
   let res: Response;
   try {

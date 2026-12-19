@@ -87,8 +87,8 @@ export interface BreakoutScanParams {
   minVolumeRatio: number;
 }
 
-/** A scan fetches ~200 tickers; the first run of a date is slow until bars are cached. */
-const SCAN_TIMEOUT_MS = 180_000;
+/** A scan fetches up to ~500 tickers; the first run of a date is slow until bars are cached. */
+const SCAN_TIMEOUT_MS = 300_000;
 
 export interface QuantClient {
   validate(strategy: unknown): Promise<Strategy>;

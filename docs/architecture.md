@@ -48,12 +48,14 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   `GET /symbols/search`, `GET /bars?ticker&start&end` (daily bars for charts, at most
   ~20 years per request), and `GET /scan/breakout?as_of&universe&lookback&near_pct&min_volume_ratio`.
 - Breakout scanner (`apps/web` `/scanner`, via `apps/api` `GET /api/scans/breakout`): for each
-  stock of a universe (only `nifty200`, stored in `services/quant` `universes.py`), classifies
+  stock of a universe (`nifty200` or `nifty500`, stored in `services/quant` `universes.py`;
+  symbols containing "&" are left out, so Nifty 500 scans 495), classifies
   the last trading day on or before `as_of` as *broke out* (close above the previous
   `lookback`-day high, the breakout entry's own test, on at least `min_volume_ratio` times the
   20-day average volume) or *near* (at most `near_pct` below that high). It uses no bars after
   that day (QP-STD-003). Tickers are fetched 8 at a time and cached like any bars; provider
   failures are retried once, and the scan fails (502 → API 503) only if every fetch failed.
+  The API waits up to 5 minutes for a scan, since a first Nifty 500 scan of a date is slow.
   The universe is today's membership applied to every date (survivorship bias, stated in the
   UI). A result's Backtest link opens `/strategies/breakout?ticker&start&lookback`, which runs
   from the scan day to today with the same entry channel.

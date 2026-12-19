@@ -14,7 +14,7 @@ export const marketBarsQuery = z.object({
 });
 
 /** Universes the breakout scanner offers (defined in services/quant `universes.py`). */
-export const SCAN_UNIVERSES = ["nifty200"] as const;
+export const SCAN_UNIVERSES = ["nifty200", "nifty500"] as const;
 
 export const breakoutScanQuery = z.object({
   universe: z.enum(SCAN_UNIVERSES).default("nifty200"),
