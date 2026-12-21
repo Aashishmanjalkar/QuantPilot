@@ -219,8 +219,8 @@ button {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
-  background: var(--text);
-  color: var(--bg);
+  background: #1d4ed8;
+  color: #ffffff;
 }
 
 .topbar-search {
