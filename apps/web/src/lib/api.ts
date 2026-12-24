@@ -147,7 +147,18 @@ const scanRowSchema = z.object({
   volume_ratio: z.number().nullable(),
 });
 export type ScanRow = z.infer<typeof scanRowSchema>;
+export const SCAN_MODES = {
+  ath: { name: "All-time high", short: "ATH" },
+  range: { name: "Range breakout", short: "Range" },
+} as const;
+export type ScanMode = keyof typeof SCAN_MODES;
+
+export function isScanMode(value: unknown): value is ScanMode {
+  return typeof value === "string" && Object.hasOwn(SCAN_MODES, value);
+}
+
 const breakoutScanSchema = z.object({
+  mode: z.enum(["range", "ath"]),
   universe: z.string(),
   universe_name: z.string(),
   as_of: z.string(),
@@ -175,6 +186,7 @@ export function isScanUniverse(value: unknown): value is ScanUniverse {
 }
 
 export interface BreakoutScanParams {
+  mode: ScanMode;
   universe: ScanUniverse;
   asOf: string;
   lookback: string;
@@ -197,6 +209,34 @@ export async function scanBreakouts(
     throw new ApiError({ code: "network_error", message: "Cannot reach the QuantPilot API" });
   }
   return parseResponse(res, breakoutScanSchema);
+}
+
+const marketHistorySchema = z.object({
+  symbol: z.string(),
+  start: z.string(),
+  end: z.string(),
+  bars: z.array(marketBarSchema),
+});
+
+/** Daily bars for `symbol` with start <= date <= end (YYYY-MM-DD), ascending. */
+export async function getMarketHistory(
+  symbol: string,
+  start: string,
+  end: string,
+  signal?: AbortSignal,
+): Promise<MarketBar[]> {
+  const url = new URL(`${API_URL}/api/market/history`);
+  url.searchParams.set("symbol", symbol);
+  url.searchParams.set("start", start);
+  url.searchParams.set("end", end);
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new ApiError({ code: "network_error", message: "Cannot reach the QuantPilot API" });
+  }
+  return (await parseResponse(res, marketHistorySchema)).bars;
 }
 
 const socketMessage = z.object({ type: z.literal("run"), run: runSchema });

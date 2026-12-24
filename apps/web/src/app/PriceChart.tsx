@@ -3,6 +3,7 @@
 import {
   AreaSeries,
   ColorType,
+  HistogramSeries,
   CrosshairMode,
   LineType,
   createChart,
@@ -27,6 +28,8 @@ function readPalette(tone: Tone) {
     line: v(tone === "up" ? "--candle-up" : "--candle-down"),
     top: v(tone === "up" ? "--area-up-top" : "--area-down-top"),
     bottom: v("--area-bottom"),
+    upVolume: v("--candle-up-volume"),
+    downVolume: v("--candle-down-volume"),
   };
 }
 
@@ -38,14 +41,22 @@ const dateLabel = (iso: string) =>
     timeZone: "UTC",
   });
 
-/** Daily closes as a filled line, colored by whether the range ended up or down. */
+const volumeLabel = (v: number) =>
+  v.toLocaleString("en-IN", { notation: "compact", maximumFractionDigits: 1 });
+
+/**
+ * Daily closes as a filled line, colored by whether the range ended up or down, with
+ * each day's volume as bars along the bottom (green when the close rose, red when it fell).
+ */
 export function PriceChart({ bars, tone }: { bars: MarketBar[]; tone: Tone }) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Area"> | null>(null);
+  const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const shown = useRef<MarketBar[]>([]);
   const toneRef = useRef(tone);
   const restyle = useRef<() => void>(() => {});
+  const paintVolume = useRef<() => void>(() => {});
   const [hovered, setHovered] = useState<MarketBar | null>(null);
 
   // Create once; theme changes restyle in place.
@@ -55,7 +66,7 @@ export function PriceChart({ bars, tone }: { bars: MarketBar[]; tone: Tone }) {
     const c = createChart(el, {
       autoSize: true,
       crosshair: { mode: CrosshairMode.Magnet },
-      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.06 } },
+      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.26 } },
       timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true },
       handleScroll: false,
       handleScale: false,
@@ -67,9 +78,29 @@ export function PriceChart({ bars, tone }: { bars: MarketBar[]; tone: Tone }) {
       priceLineVisible: false,
       crosshairMarkerRadius: 4,
     });
+    const vs = c.addSeries(HistogramSeries, {
+      priceScaleId: "volume",
+      priceFormat: { type: "volume" },
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
+    c.priceScale("volume").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     chart.current = c;
     series.current = s;
+    volume.current = vs;
 
+    const paint = () => {
+      const p = readPalette(toneRef.current);
+      const bars = shown.current;
+      vs.setData(
+        bars.map((b, i) => ({
+          time: b.date as Time,
+          value: b.volume,
+          color: i > 0 && b.close < bars[i - 1]!.close ? p.downVolume : p.upVolume,
+        })),
+      );
+    };
+    paintVolume.current = paint;
     const style = () => {
       const p = readPalette(toneRef.current);
       c.applyOptions({
@@ -86,6 +117,7 @@ export function PriceChart({ bars, tone }: { bars: MarketBar[]; tone: Tone }) {
           horzLine: { color: p.crosshair, labelBackgroundColor: p.crosshair },
         },
       });
+      paint();
       s.applyOptions({
         lineColor: p.line,
         topColor: p.top,
@@ -119,6 +151,7 @@ export function PriceChart({ bars, tone }: { bars: MarketBar[]; tone: Tone }) {
   useEffect(() => {
     shown.current = bars;
     series.current?.setData(bars.map((b) => ({ time: b.date as Time, value: b.close })));
+    paintVolume.current();
     chart.current?.timeScale().fitContent();
     setHovered(null);
   }, [bars]);
@@ -130,6 +163,7 @@ export function PriceChart({ bars, tone }: { bars: MarketBar[]; tone: Tone }) {
         <div className="price-hover num" aria-live="off">
           <span>{dateLabel(hovered.date)}</span>
           <b>{formatPrice(hovered.close)}</b>
+          <span>Vol {volumeLabel(hovered.volume)}</span>
         </div>
       )}
     </div>

@@ -46,7 +46,7 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   retryable failures (quant timeout/5xx), none for input errors (quant 4xx).
 - `services/quant` endpoints: `GET /health`, `POST /strategies/validate`, `POST /backtest`,
   `GET /symbols/search`, `GET /bars?ticker&start&end` (daily bars for charts, at most
-  ~20 years per request), and `GET /scan/breakout?as_of&universe&lookback&near_pct&min_volume_ratio`.
+  ~20 years per request), and `GET /scan/breakout?as_of&universe&lookback&near_pct&min_volume_ratio&mode`.
 - Breakout scanner (`apps/web` `/scanner`, via `apps/api` `GET /api/scans/breakout`): for each
   stock of a universe (`nifty200` or `nifty500`, stored in `services/quant` `universes.py`;
   symbols containing "&" are left out, so Nifty 500 scans 495), classifies
@@ -59,6 +59,19 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   The universe is today's membership applied to every date (survivorship bias, stated in the
   UI). A result's Backtest link opens `/strategies/breakout?ticker&start&lookback`, which runs
   from the scan day to today with the same entry channel.
+  `mode=ath` measures against the all-time high instead (highest high of every bar since
+  2000-01-01, the fixed fetch start, so "all-time" means since 2000 or listing; stocks with
+  fewer than 250 earlier bars are skipped), and `support` is then the `lookback`-day base low.
+- Trading simulator (`apps/web` `/simulator`, `/simulator/wallet`): a paper-trading replay
+  from a past day. State (wallet, trades, daily history) lives in the browser's
+  `localStorage` (`qp-sim-v1`, Zod-validated on load); there are no accounts yet. Bars come
+  from `apps/api` `GET /api/market/history?symbol&start&end` (explicit dates, at most ~20
+  years), fetched once per stock over a wide window; the UI shows and trades only on bars up
+  to the simulated day. The fill and exit rules live in `apps/web` `src/lib/simulator.ts`,
+  pure and unit-tested: orders fill at the next open (QP-STD-003); stop and target rest in
+  the market, gaps fill at the open, and a bar reaching both counts as the stop; a cost
+  percent applies to each buy and sell. The trading calendar is the `^NSEI` session list,
+  falling back to the held stocks' own dates.
 - Market home (`apps/web` `/`): charts daily closes for `?symbol=` (default `^NSEI`, Nifty 50)
   via `apps/api` `GET /api/market/bars?symbol&range` (`1M`/`3M`/`6M`/`1Y`/`5Y`, ending today;
   `404 no_data` when the provider has none). A top-bar search opens any ticker's chart; the

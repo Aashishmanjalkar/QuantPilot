@@ -43,6 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <Link href="/">Markets</Link>
               <Link href="/strategies">Strategies</Link>
               <Link href="/scanner">Scanner</Link>
+              <Link href="/simulator">Simulator</Link>
             </nav>
             <ThemeToggle />
           </div>

@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
+  isScanMode,
   isScanUniverse,
+  SCAN_MODES,
   SCAN_UNIVERSES,
   scanBreakouts,
   type ApiErrorBody,
@@ -18,6 +20,7 @@ import { money, num, pct } from "@/lib/format";
 import { InfoTip } from "../InfoTip";
 
 const DEFAULTS: BreakoutScanParams = {
+  mode: "range",
   universe: "nifty200",
   asOf: "2021-06-01",
   lookback: "20",
@@ -82,7 +85,7 @@ export function ScannerView({
     return () => abort.current?.abort();
   }, [run]);
 
-  const set = (field: Exclude<keyof BreakoutScanParams, "universe">, value: string) =>
+  const set = (field: Exclude<keyof BreakoutScanParams, "universe" | "mode">, value: string) =>
     setParams((p) => ({ ...p, [field]: value }));
 
   function onSubmit(event: FormEvent) {
@@ -94,7 +97,26 @@ export function ScannerView({
     <>
       <form className="card" onSubmit={onSubmit} noValidate aria-label="Scan settings">
         <div className="form-grid">
-          <label className="field span-2">
+          <label className="field span-3">
+            <span className="field-label">Setup</span>
+            <span className="field-control">
+              <select
+                name="mode"
+                value={params.mode}
+                onChange={(e) => {
+                  const mode = e.target.value;
+                  if (isScanMode(mode)) setParams((p) => ({ ...p, mode }));
+                }}
+              >
+                {Object.entries(SCAN_MODES).map(([key, m]) => (
+                  <option key={key} value={key}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </label>
+          <label className="field span-3">
             <span className="field-label">Stocks</span>
             <span className="field-control">
               <select
@@ -126,7 +148,9 @@ export function ScannerView({
             </span>
           </label>
           <label className="field span-2">
-            <span className="field-label">Resistance: high of the last</span>
+            <span className="field-label">
+              {params.mode === "ath" ? "Base: low of the last" : "Resistance: high of the last"}
+            </span>
             <span className="field-control">
               <input
                 name="lookback"
@@ -138,7 +162,7 @@ export function ScannerView({
               <span className="suffix">days</span>
             </span>
           </label>
-          <label className="field span-3">
+          <label className="field span-2">
             <span className="field-label">Near breakout: within</span>
             <span className="field-control">
               <input
@@ -151,7 +175,7 @@ export function ScannerView({
               <span className="suffix">% below</span>
             </span>
           </label>
-          <div className="field span-3 field-stack">
+          <div className="field span-2 field-stack">
             <div className="field-label-row">
               <label className="field-label" htmlFor="field-minVolumeRatio">
                 Breakout volume at least
@@ -215,20 +239,31 @@ export function ScannerView({
 
 function ScanResults({ scan }: { scan: BreakoutScan }) {
   const total = scan.scanned + scan.skipped.length;
+  const ath = scan.mode === "ath";
+  const level = ath
+    ? "its all-time high (the highest high since 2000 or listing)"
+    : `the highest high of the previous ${scan.lookback} days`;
   return (
     <>
       <p className="muted" data-testid="scan-summary">
         Scanned {scan.scanned} of {total} {scan.universe_name} stocks as of {scan.as_of}, using{" "}
-        {scan.lookback}-day ranges and prices from {scan.data_source}.
+        {ath ? "all-time highs" : `${scan.lookback}-day ranges`} and prices from {scan.data_source}.
+        {ath && (
+          <>
+            {" "}
+            <Link href="/simulator">Trade these in the simulator</Link>.
+          </>
+        )}
       </p>
       <ResultTable
         title="Broke out"
-        note={`Closed above the highest high of the previous ${scan.lookback} days${
+        note={`Closed above ${level}${
           scan.min_volume_ratio > 0
             ? `, on at least ${scan.min_volume_ratio}× the ${scan.volume_window}-day average volume`
             : ""
-        }. This is the breakout strategy's buy signal.`}
+        }.${ath ? "" : " This is the breakout strategy's buy signal."}`}
         empty="No stock broke out on this day with these settings."
+        resistanceLabel={ath ? "All-time high" : "Resistance"}
         rows={scan.broke_out}
         lookback={scan.lookback}
         testId="scan-broke-out"
@@ -236,6 +271,7 @@ function ScanResults({ scan }: { scan: BreakoutScan }) {
       <ResultTable
         title="Near breakout"
         note={`Closed at most ${scan.near_pct}% below that high: a setup that may break out next.`}
+        resistanceLabel={ath ? "All-time high" : "Resistance"}
         empty="No stock closed this close to its high."
         rows={scan.near}
         lookback={scan.lookback}
@@ -272,10 +308,12 @@ function ResultTable({
   rows,
   lookback,
   testId,
+  resistanceLabel,
 }: {
   title: string;
   note: string;
   empty: string;
+  resistanceLabel: string;
   rows: ScanRow[];
   lookback: number;
   testId: string;
@@ -299,9 +337,9 @@ function ResultTable({
                 <th className="left">Stock</th>
                 <th className="left">Day</th>
                 <th>Close</th>
-                <th>Resistance</th>
+                <th>{resistanceLabel}</th>
                 <th>vs resistance</th>
-                <th>Range width</th>
+                <th>{resistanceLabel === "Resistance" ? "Range width" : "High vs base low"}</th>
                 <th>Volume</th>
                 <th />
               </tr>

@@ -16,7 +16,11 @@ export const marketBarsQuery = z.object({
 /** Universes the breakout scanner offers (defined in services/quant `universes.py`). */
 export const SCAN_UNIVERSES = ["nifty200", "nifty500"] as const;
 
+/** `range`: breakout of the last N days' high; `ath`: of the all-time high (since 2000). */
+export const SCAN_MODES = ["range", "ath"] as const;
+
 export const breakoutScanQuery = z.object({
+  mode: z.enum(SCAN_MODES).default("range"),
   universe: z.enum(SCAN_UNIVERSES).default("nifty200"),
   asOf: z
     .string()
@@ -28,6 +32,27 @@ export const breakoutScanQuery = z.object({
 });
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+
+const dateParam = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a date as YYYY-MM-DD")
+  .refine((s) => !Number.isNaN(Date.parse(s)), "Invalid date");
+
+/** Longest span one history request may cover; quant allows about 20 years. */
+export const MAX_HISTORY_DAYS = 366 * 20;
+
+/** Bars between two explicit dates, for replaying the past (the paper-trading simulator). */
+export const marketHistoryQuery = z
+  .object({
+    symbol: z.string().trim().toUpperCase().pipe(z.string().max(20).regex(TICKER)),
+    start: dateParam,
+    end: dateParam,
+  })
+  .refine((q) => q.start <= q.end, { message: "end must not be before start", path: ["end"] })
+  .refine((q) => (Date.parse(q.end) - Date.parse(q.start)) / 86_400_000 <= MAX_HISTORY_DAYS, {
+    message: `range must be at most ${MAX_HISTORY_DAYS} days`,
+    path: ["start"],
+  });
 
 /** Inclusive [start, end] dates (UTC, YYYY-MM-DD) covering `range` up to `today`. */
 export function rangeDates(range: ChartRange, today: Date): { start: string; end: string } {

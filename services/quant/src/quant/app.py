@@ -29,7 +29,7 @@ from quant.data import (
     YFinanceProvider,
 )
 from quant.engine import run_backtest, warmup_bars_needed
-from quant.scanner import VOLUME_WINDOW, BreakoutScan, run_scan
+from quant.scanner import ATH_MIN_BARS, VOLUME_WINDOW, BreakoutScan, ScanMode, run_scan
 from quant.schema import (
     CONDITION_MODELS,
     TICKER_PATTERN,
@@ -214,6 +214,7 @@ def create_app(
         lookback: int = Query(default=20, ge=2, le=250),
         near_pct: float = Query(default=3.0, ge=0, le=20),
         min_volume_ratio: float = Query(default=1.5, ge=0, le=10),
+        mode: ScanMode = "range",
     ) -> BreakoutScan:
         u = universes.get(universe)
         if u is None:
@@ -222,16 +223,25 @@ def create_app(
             raise QueryError("as_of must not be in the future")
         if as_of < MIN_SCAN_DATE:
             raise QueryError(f"as_of must be on or after {MIN_SCAN_DATE.isoformat()}")
+        if mode == "ath":
+            # All-time high: everything since MIN_SCAN_DATE; one fixed start per as_of
+            # keeps the bar cache key stable across scans of the same date.
+            fetch_start = MIN_SCAN_DATE
+            if (as_of - fetch_start) < warmup_days(ATH_MIN_BARS + 1):
+                raise QueryError("an all-time-high scan needs about a year of history first")
+        else:
+            fetch_start = as_of - warmup_days(max(lookback, VOLUME_WINDOW) + 1)
         return run_scan(
             data,
             u.key,
             u.name,
             u.tickers,
             as_of=as_of,
-            fetch_start=as_of - warmup_days(max(lookback, VOLUME_WINDOW) + 1),
+            fetch_start=fetch_start,
             lookback=lookback,
             near_pct=near_pct,
             min_volume_ratio=min_volume_ratio,
+            mode=mode,
         )
 
     return app

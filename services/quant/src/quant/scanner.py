@@ -8,6 +8,11 @@ scan bar) and classifies it:
   volume is at least `min_volume_ratio` times the average of the previous 20 bars.
 - near: the close is at or below that resistance, by at most `near_pct` percent.
 
+In `ath` mode the resistance is the all-time high instead: the highest high of every
+fetched bar before the scan bar (the scan fetches from 2000, so "all-time" means since
+2000 or since listing). `support` is then the lowest low of the previous `lookback`
+bars, the base the stock built under that high, which is a natural stop-loss level.
+
 Only bars up to and including the scan bar are used (QP-STD-003), so a scan dated in
 the past shows what was knowable on that day, not what happened next.
 """
@@ -30,6 +35,11 @@ VOLUME_WINDOW = 20
 # trading then (not yet listed, suspended or delisted), so it is skipped.
 MAX_STALE_DAYS = 10
 MAX_WORKERS = 8
+# An all-time high needs real history behind it; a stock listed last month is always
+# "at its high". Tickers with fewer earlier bars are skipped as not_enough_history.
+ATH_MIN_BARS = 250
+
+ScanMode = Literal["range", "ath"]
 
 
 class _Model(BaseModel):
@@ -55,6 +65,7 @@ class SkippedTicker(_Model):
 
 
 class BreakoutScan(_Model):
+    mode: ScanMode
     universe: str
     universe_name: str
     as_of: dt.date
@@ -79,17 +90,22 @@ def classify(
     lookback: int,
     near_pct: float,
     min_volume_ratio: float,
+    mode: ScanMode = "range",
 ) -> Outcome:
     """Classifies one ticker's scan bar. `bars` may extend past as_of; those bars are ignored."""
     bars = bars.loc[bars.index <= pd.Timestamp(as_of)]
-    if len(bars) < max(lookback, VOLUME_WINDOW) + 1:
+    needed = max(lookback, VOLUME_WINDOW, ATH_MIN_BARS if mode == "ath" else 0)
+    if len(bars) < needed + 1:
         return SkippedTicker(ticker=ticker, reason="not_enough_history")
     scan_date = bars.index[-1].date()
     if (as_of - scan_date).days > MAX_STALE_DAYS:
         return SkippedTicker(ticker=ticker, reason="no_data")
 
-    resistance = float(breakout_level(bars, lookback, "up").iloc[-1])
     support = float(breakout_level(bars, lookback, "down").iloc[-1])
+    if mode == "ath":
+        resistance = float(bars["high"].iloc[:-1].max())
+    else:
+        resistance = float(breakout_level(bars, lookback, "up").iloc[-1])
     close = float(bars["close"].iloc[-1])
     avg_volume = float(bars["volume"].iloc[-VOLUME_WINDOW - 1 : -1].mean())
     volume = float(bars["volume"].iloc[-1])
@@ -126,6 +142,7 @@ def run_scan(
     lookback: int,
     near_pct: float,
     min_volume_ratio: float,
+    mode: ScanMode = "range",
 ) -> BreakoutScan:
     """Scans `tickers` concurrently. Raises DataProviderError only if every fetch failed."""
 
@@ -136,7 +153,7 @@ def run_scan(
             return SkippedTicker(ticker=ticker, reason="no_data")
         except DataProviderError:
             return SkippedTicker(ticker=ticker, reason="provider_error")
-        return classify(ticker, bars, as_of, lookback, near_pct, min_volume_ratio)
+        return classify(ticker, bars, as_of, lookback, near_pct, min_volume_ratio, mode)
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         outcomes = list(pool.map(one, tickers))
@@ -166,6 +183,7 @@ def run_scan(
     broke_out.sort(key=lambda r: -(r.volume_ratio or 0.0))
     near.sort(key=lambda r: -r.distance_pct)
     return BreakoutScan(
+        mode=mode,
         universe=universe_key,
         universe_name=universe_name,
         as_of=as_of,

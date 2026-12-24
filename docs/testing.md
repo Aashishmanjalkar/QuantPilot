@@ -60,6 +60,7 @@ Current IDs (milestone 1):
 | QP-E2E-007 | The Strategies nav link lists every strategy and opens the breakout form | same |
 | QP-E2E-008 | Commission and slippage info tips open on click/hover, close on Escape | same |
 | QP-E2E-009 | A breakout run with a stop loss stores it, marks stopped trades, shows it on the run | same |
+| QP-E2E-010 | Simulator: an order fills at the next open, a touched stop books a loss, the wallet and calendar show it | same |
 | QP-REG-001 | Leaving a results page (New backtest, logo) does not crash: chart series cleanup after the chart is removed | same |
 
 Retired IDs: none.

@@ -252,12 +252,66 @@ describe("GET /api/market/bars", () => {
   });
 });
 
+describe("GET /api/market/history", () => {
+  const bar = { date: "2021-06-01", open: 1, high: 2, low: 0.5, close: 1.5, volume: 10 };
+
+  it("returns bars between the explicit dates", async () => {
+    const getBars = vi.fn(async () => [bar]);
+    const { app } = setup({ getBars });
+    const res = await request(app)
+      .get("/api/market/history")
+      .query({ symbol: "tcs.ns", start: "2021-01-01", end: "2021-12-31" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      symbol: "TCS.NS",
+      start: "2021-01-01",
+      end: "2021-12-31",
+      bars: [bar],
+    });
+    expect(getBars).toHaveBeenCalledWith("TCS.NS", "2021-01-01", "2021-12-31");
+  });
+
+  it.each([
+    { symbol: "TCS.NS", start: "2021-01-01" },
+    { symbol: "TCS.NS", start: "2021-02-30x", end: "2021-03-01" },
+    { symbol: "TCS.NS", start: "2021-06-01", end: "2021-05-31" },
+    { symbol: "TCS.NS", start: "1990-01-01", end: "2021-01-01" },
+    { symbol: "a b", start: "2021-01-01", end: "2021-02-01" },
+  ])("rejects an invalid query %o", async (query) => {
+    const getBars = vi.fn(async () => []);
+    const { app } = setup({ getBars });
+    const res = await request(app).get("/api/market/history").query(query);
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe("validation_error");
+    expect(getBars).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when there is no data and 503 when the provider fails", async () => {
+    const query = { symbol: "NOSUCH", start: "2021-01-01", end: "2021-02-01" };
+    const missing = setup({
+      getBars: async () => {
+        throw new QuantError("no price data", 422, "no_data", false);
+      },
+    });
+    expect((await request(missing.app).get("/api/market/history").query(query)).status).toBe(404);
+    const down = setup({
+      getBars: async () => {
+        throw new QuantError("down", null, "quant_unavailable", true);
+      },
+    });
+    const res = await request(down.app).get("/api/market/history").query(query);
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe("market_data_unavailable");
+  });
+});
+
 describe("GET /api/scans/breakout", () => {
   it("passes defaults to quant and returns the scan", async () => {
     const { app } = setup();
     const res = await request(app).get("/api/scans/breakout").query({ asOf: "2021-06-01" });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
+      mode: "range",
       universe: "nifty200",
       as_of: "2021-06-01",
       lookback: 20,
@@ -278,6 +332,17 @@ describe("GET /api/scans/breakout", () => {
     expect(res.body).toMatchObject({ universe: "nifty500", universe_name: "Nifty 500" });
   });
 
+  it("passes the all-time-high mode to quant", async () => {
+    const scanBreakout = vi.fn(fakeQuant().scanBreakout);
+    const { app } = setup({ scanBreakout });
+    const res = await request(app)
+      .get("/api/scans/breakout")
+      .query({ asOf: "2021-06-01", mode: "ath" });
+    expect(res.status).toBe(200);
+    expect(scanBreakout).toHaveBeenCalledWith(expect.objectContaining({ mode: "ath" }));
+    expect(res.body.mode).toBe("ath");
+  });
+
   it("coerces numeric parameters", async () => {
     const { app } = setup();
     const res = await request(app)
@@ -295,6 +360,7 @@ describe("GET /api/scans/breakout", () => {
     { asOf: "2021-06-01", lookback: "1" },
     { asOf: "2021-06-01", nearPct: "-1" },
     { asOf: "2021-06-01", minVolumeRatio: "x" },
+    { asOf: "2021-06-01", mode: "weekly" },
   ])("rejects an invalid query %o", async (query) => {
     const scanBreakout = vi.fn();
     const { app } = setup({ scanBreakout });
