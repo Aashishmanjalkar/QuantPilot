@@ -64,6 +64,7 @@ const scanRowSchema = z.object({
   volume_ratio: z.number().nullable(),
 });
 export const breakoutScanSchema = z.object({
+  mode: z.enum(["range", "ath"]),
   universe: z.string(),
   universe_name: z.string(),
   as_of: isoDate,
@@ -80,6 +81,7 @@ export const breakoutScanSchema = z.object({
 export type BreakoutScan = z.infer<typeof breakoutScanSchema>;
 
 export interface BreakoutScanParams {
+  mode: "range" | "ath";
   universe: string;
   asOf: string;
   lookback: number;
@@ -165,6 +167,7 @@ export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClie
     },
     async scanBreakout(p) {
       const url = new URL("/scan/breakout", baseUrl);
+      url.searchParams.set("mode", p.mode);
       url.searchParams.set("universe", p.universe);
       url.searchParams.set("as_of", p.asOf);
       url.searchParams.set("lookback", String(p.lookback));

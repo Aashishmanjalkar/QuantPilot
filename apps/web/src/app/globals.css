@@ -44,6 +44,10 @@
   --area-up-top: rgba(8, 153, 129, 0.24);
   --area-down-top: rgba(242, 54, 69, 0.2);
   --area-bottom: rgba(255, 255, 255, 0);
+  --zone-up: rgba(8, 153, 129, 0.16);
+  --zone-down: rgba(242, 54, 69, 0.14);
+  --cal-up: 8, 153, 129;
+  --cal-down: 242, 54, 69;
   /* Light surfaces use borders and background shifts, never card shadows. */
   --shadow-sm: none;
   --shadow-md: 0 8px 24px rgba(15, 15, 15, 0.1);
@@ -89,6 +93,10 @@
   --area-up-top: rgba(34, 171, 148, 0.28);
   --area-down-top: rgba(247, 82, 95, 0.24);
   --area-bottom: rgba(15, 15, 15, 0);
+  --zone-up: rgba(34, 171, 148, 0.2);
+  --zone-down: rgba(247, 82, 95, 0.18);
+  --cal-up: 34, 171, 148;
+  --cal-down: 247, 82, 95;
   --shadow-sm: none;
   --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.6);
 }
@@ -112,8 +120,9 @@
   --radius-pill: 9999px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   /* System UI type everywhere; display sizes get tight tracking instead of a display face. */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue",
-    Arial, sans-serif;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial,
+    sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --sans: var(--font-sans);
   --mono: var(--font-mono);
@@ -1634,4 +1643,450 @@ td .strategy-cta {
 
 .strategy-item:hover .strategy-cta svg {
   transform: translateX(3px);
+}
+
+/* Trading simulator */
+
+.sim-setup h2 {
+  margin-bottom: var(--space-2);
+}
+
+.sim-deck {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-md);
+}
+
+.sim-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sim-day strong {
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.sim-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+
+.sim-figures dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sim-figures dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sim-go {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.sim-go-btn {
+  height: 40px;
+  padding: 0 var(--space-4);
+}
+
+.sim-links {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sim-links a.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.sim-note {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.sim-events ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sim-events li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--raised);
+}
+
+.sim-events li.pos {
+  border-left-color: var(--positive);
+}
+
+.sim-events li.neg {
+  border-left-color: var(--negative);
+}
+
+.sim-events li b {
+  margin-left: auto;
+}
+
+.sim-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.sim-pick {
+  flex: 1;
+  max-width: 420px;
+}
+
+.sim-chart.picking .candle-canvas {
+  cursor: crosshair;
+}
+
+.sim-chart {
+  height: 500px;
+}
+
+.pick-hint {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.sim-ticket {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.sim-ticket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.sim-ticket-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.sim-ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sim-ticket-spacer {
+  flex: 1;
+}
+
+.field .field-label.zone-stop,
+.field .field-label.zone-target {
+  flex-direction: row;
+  align-items: center;
+}
+
+.sim-chart-card {
+  scroll-margin-top: 120px;
+}
+
+.field-label.zone-stop::before,
+.field-label.zone-target::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--candle-down);
+}
+
+.field-label.zone-target::before {
+  background: var(--candle-up);
+}
+
+.pick-btn {
+  height: 26px;
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--pill-active-bg);
+  color: var(--pill-active-text);
+}
+
+.sim-scan h2 {
+  margin-bottom: var(--space-1);
+}
+
+.sim-scan-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-3);
+}
+
+.sim-scan-btn {
+  width: 100%;
+  height: 40px;
+}
+
+.sim-scan-results {
+  margin-top: var(--space-4);
+  max-height: 640px;
+  overflow-y: auto;
+}
+
+.sim-scan-title {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 14px;
+}
+
+.sim-scan-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sim-scan-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 40px;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: right;
+  cursor: pointer;
+}
+
+.sim-scan-list button:hover {
+  background: var(--raised);
+}
+
+.sim-scan-list button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sim-scan-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.sim-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.wallet-stats {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+.wallet-stats .stat dd {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.stat-sub {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+}
+
+/* P&L calendar: diverging green/red, neutral gray for flat days. */
+
+.cal-readout {
+  min-height: 24px;
+  margin: 0 0 var(--space-4);
+  font-size: 14px;
+}
+
+.cal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cal-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.cal-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-6);
+}
+
+.cal-month-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cal-wd {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.cal-cell {
+  cursor: default;
+}
+
+.cal-cell.off {
+  color: var(--placeholder);
+}
+
+.cal-cell.flat,
+.cal-swatch.flat {
+  background: var(--raised);
+}
+
+.cal-cell.booked {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.cal-day {
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.cal-amt {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+}
+
+.cal-cell.pos.l1,
+.cal-swatch.pos.l1 {
+  background: rgba(var(--cal-up), 0.2);
+}
+.cal-cell.pos.l2,
+.cal-swatch.pos.l2 {
+  background: rgba(var(--cal-up), 0.4);
+}
+.cal-cell.pos.l3,
+.cal-swatch.pos.l3 {
+  background: rgba(var(--cal-up), 0.7);
+}
+.cal-cell.pos.l4,
+.cal-swatch.pos.l4 {
+  background: rgb(var(--cal-up));
+}
+.cal-cell.neg.l1,
+.cal-swatch.neg.l1 {
+  background: rgba(var(--cal-down), 0.2);
+}
+.cal-cell.neg.l2,
+.cal-swatch.neg.l2 {
+  background: rgba(var(--cal-down), 0.4);
+}
+.cal-cell.neg.l3,
+.cal-swatch.neg.l3 {
+  background: rgba(var(--cal-down), 0.7);
+}
+.cal-cell.neg.l4,
+.cal-swatch.neg.l4 {
+  background: rgb(var(--cal-down));
+}
+
+/* Text stays in text inks; only the darkest fills switch it to white for contrast. */
+.cal-cell.pos,
+.cal-cell.neg {
+  color: var(--text);
+}
+.cal-cell.l3,
+.cal-cell.l4 {
+  color: #ffffff;
+}
+
+@media (max-width: 920px) {
+  .sim-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sim-go {
+    margin-left: 0;
+  }
+  .sim-deck {
+    position: static;
+  }
 }

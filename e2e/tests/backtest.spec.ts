@@ -196,3 +196,53 @@ test("QP-E2E-009 a stop loss is applied and shown on the run", async ({ page, re
   expect(stopped.length).toBeGreaterThan(0);
   await expect(page.locator(".stop-pill").first()).toBeVisible();
 });
+
+test("QP-E2E-010 simulator: buy fills at the next open, the stop books a loss, the wallet shows it", async ({
+  page,
+}) => {
+  // Fixture DEMO bars (hand-read from services/quant/fixtures/bars/DEMO.csv):
+  // 2022-06-02 open 107.9274; 2022-06-03 open 105.8113, low 105.7057.
+  await page.goto("/simulator");
+  await page.evaluate(() => localStorage.removeItem("qp-sim-v1"));
+  await page.reload();
+  await page.locator('input[name="startDate"]').fill("2022-06-01");
+  await page.getByRole("button", { name: "Start simulation" }).click();
+  await expect(page.getByTestId("sim-date")).toHaveText("Wed, 1 Jun 2022");
+
+  const search = page.getByRole("combobox", { name: "Search a stock to trade" });
+  await search.fill("DEMO");
+  await page.getByRole("option", { name: /DEMO/ }).click();
+  await expect(page.getByTestId("sim-chart")).toBeVisible();
+  // A stop above the day's close (105.4278) is refused.
+  await page.locator("#sim-stop").fill("105.8");
+  await page.getByRole("button", { name: "Place buy order" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Stop loss must be below the current price" }),
+  ).toBeVisible();
+
+  await page.locator("#sim-stop").fill("101");
+  await page.locator("#sim-target").fill("120");
+  await page.getByRole("button", { name: "Place buy order" }).click();
+  await expect(page.getByTestId("sim-positions")).toContainText("Buys at next open");
+
+  await page.getByRole("button", { name: "+1 Day" }).click();
+  await expect(page.getByTestId("sim-date")).toHaveText("Thu, 2 Jun 2022");
+  await expect(page.getByTestId("sim-events")).toContainText("Bought");
+  await expect(page.getByTestId("sim-events")).toContainText("₹107.93");
+
+  // Trail the stop up under the fill; 2022-06-03's low reaches it without a gap.
+  await page.locator("#sim-stop").fill("105.8");
+  await page.getByRole("button", { name: "Save levels" }).click();
+  await expect(page.getByTestId("sim-positions")).toContainText("₹105.80");
+
+  await page.getByRole("button", { name: "+1 Day" }).click();
+  await expect(page.getByTestId("sim-date")).toHaveText("Fri, 3 Jun 2022");
+  await expect(page.getByTestId("sim-events")).toContainText("Stop loss hit");
+  await expect(page.getByTestId("sim-events")).toContainText("₹105.80");
+
+  // The state survives a reload (browser storage) and the wallet lists the trade.
+  await page.goto("/simulator/wallet");
+  await expect(page.getByTestId("wallet-trades")).toContainText("Stop loss");
+  await expect(page.getByTestId("wallet-trades")).toContainText("₹107.93");
+  await expect(page.getByTestId("wallet-calendar").locator(".cal-cell.booked")).toHaveCount(1);
+});

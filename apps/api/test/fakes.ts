@@ -110,6 +110,7 @@ export function fakeQuant(overrides: Partial<QuantClient> = {}): QuantClient {
     },
     async scanBreakout(p) {
       return {
+        mode: p.mode,
         universe: p.universe,
         universe_name: p.universe === "nifty500" ? "Nifty 500" : "Nifty 200",
         as_of: p.asOf,

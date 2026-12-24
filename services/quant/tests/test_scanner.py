@@ -208,3 +208,66 @@ def test_scan_retries_provider_failures_once() -> None:
     assert sorted(calls) == ["A.NS", "A.NS", "B.NS", "B.NS"]
     assert scan.skipped == []
     assert [r.ticker for r in scan.broke_out] == ["A.NS", "B.NS"]
+
+
+def ath_bars(last: dict[str, float], peak: float = 12.0) -> pd.DataFrame:
+    """300 bars: one old peak (high `peak`) at bar 10, then a flat base, then `last`.
+
+    The base (bars 11..298) has high 10, low 9, volume 100, so by hand: all-time high
+    `peak`, 3-bar base low 9, average volume 100.
+    """
+    flat = {"open": 9.5, "high": 10.0, "low": 9.0, "close": 9.5, "volume": 100.0}
+    rows = [flat] * 299
+    rows[10] = {**flat, "high": peak}
+    rows = [*rows, {"open": 9.5, **last}]
+    return pd.DataFrame(rows, index=pd.bdate_range("2020-01-01", periods=len(rows)))
+
+
+def test_ath_mode_measures_against_the_all_time_high() -> None:
+    # 10.5 clears the 3-bar range high (10) but not the old peak (12): a range breakout
+    # only, 12.5% below the all-time high.
+    bars = ath_bars(BREAKOUT)
+    day = bars.index[-1].date()
+    assert classify("X.NS", bars, day, 3, 3, 1.5)[0] == "broke_out"  # type: ignore[index]
+    outcome = classify("X.NS", bars, day, 3, 15, 1.5, mode="ath")
+    assert not isinstance(outcome, SkippedTicker)
+    kind, row = outcome
+    assert kind == "near"
+    assert row.resistance == 12.0
+    assert row.support == 9.0  # base low, the suggested stop
+    assert row.distance_pct == pytest.approx(-12.5)  # 10.5 / 12 - 1
+
+
+def test_ath_mode_breakout_needs_close_above_old_peak_with_volume() -> None:
+    bars = ath_bars({"high": 12.6, "low": 11.0, "close": 12.3, "volume": 300.0})
+    outcome = classify("X.NS", bars, bars.index[-1].date(), 20, 3, 1.5, mode="ath")
+    assert not isinstance(outcome, SkippedTicker)
+    kind, row = outcome
+    assert (kind, row.resistance, row.volume_ratio) == ("broke_out", 12.0, 3.0)
+    assert row.distance_pct == pytest.approx(2.5)  # 12.3 / 12 - 1
+
+
+def test_ath_mode_skips_stocks_without_a_year_of_history() -> None:
+    bars = flat_bars(BREAKOUT, n=100)
+    outcome = classify("X.NS", bars, bars.index[-1].date(), 3, 3, 1.5, mode="ath")
+    assert outcome == SkippedTicker(ticker="X.NS", reason="not_enough_history")
+
+
+def test_scan_endpoint_ath_mode_fetches_from_2000(client: TestClient) -> None:
+    starts: list[dt.date] = []
+
+    class Spy(FixtureProvider):
+        def get_daily_bars(self, ticker: str, start: dt.date, end: dt.date) -> pd.DataFrame:
+            starts.append(start)
+            return super().get_daily_bars(ticker, start, end)
+
+    app = create_app(Spy(FIXTURES), universes=FIXTURE_UNIVERSE, today=lambda: dt.date(2024, 1, 31))
+    res = TestClient(app).get(
+        "/scan/breakout", params={"universe": "test", "as_of": "2023-09-01", "mode": "ath"}
+    )
+    assert res.status_code == 200
+    assert res.json()["mode"] == "ath"
+    assert set(starts) == {dt.date(2000, 1, 1)}
+    assert (
+        client.get("/scan/breakout", params={"as_of": "2023-09-01", "mode": "x"}).status_code == 422
+    )
