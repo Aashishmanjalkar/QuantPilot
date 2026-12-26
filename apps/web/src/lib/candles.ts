@@ -1,4 +1,5 @@
 import type { BacktestResult } from "@quantpilot/shared";
+import { futureWeekdays } from "./simulator";
 
 export type PriceBar = NonNullable<BacktestResult["price_bars"]>[number];
 type Trade = BacktestResult["trades"][number];
@@ -57,6 +58,30 @@ export function toCandles(bars: PriceBar[], interval: Interval): Candle[] {
     }
   }
   return out;
+}
+
+/** Time of the candle that covers `date`: the last one starting on or before it. */
+export function candleTimeAt(times: string[], date: string): string | undefined {
+  let found: string | undefined;
+  for (const t of times) {
+    if (t > date) break;
+    found = t;
+  }
+  return found;
+}
+
+/** Start times of the `count` candles after the one that starts on `last`. */
+export function futureTimes(last: string, count: number, interval: Interval): string[] {
+  if (interval === "D") return futureWeekdays(last, count);
+  const start = new Date(
+    `${interval === "W" ? weekKey(last) : last.slice(0, 7) + "-01"}T00:00:00Z`,
+  );
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(start);
+    if (interval === "W") d.setUTCDate(d.getUTCDate() + 7 * (i + 1));
+    else d.setUTCMonth(d.getUTCMonth() + i + 1);
+    return d.toISOString().slice(0, 10);
+  });
 }
 
 /** Entry and exit fills, placed on the candle that contains each fill date. */

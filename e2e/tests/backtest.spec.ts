@@ -246,3 +246,116 @@ test("QP-E2E-010 simulator: buy fills at the next open, the stop books a loss, t
   await expect(page.getByTestId("wallet-trades")).toContainText("₹107.93");
   await expect(page.getByTestId("wallet-calendar").locator(".cal-cell.booked")).toHaveCount(1);
 });
+
+test("QP-E2E-011 simulator: the user draws the stop and target on the chart, then drags one", async ({
+  page,
+}) => {
+  await page.goto("/simulator");
+  await page.evaluate(() => localStorage.removeItem("qp-sim-v1"));
+  await page.reload();
+  await page.locator('input[name="startDate"]').fill("2022-06-01");
+  await page.getByRole("button", { name: "Start simulation" }).click();
+  await page.getByRole("combobox", { name: "Search a stock to trade" }).fill("DEMO");
+  await page.getByRole("option", { name: /DEMO/ }).click();
+  const canvas = page.getByTestId("sim-chart").locator(".candle-canvas");
+  await expect(canvas).toBeVisible();
+
+  // Nothing is added until the user asks for it.
+  const stop = page.locator("#sim-stop");
+  const target = page.locator("#sim-target");
+  await expect(stop).toHaveValue("");
+  await expect(target).toHaveValue("");
+
+  // While drawing, the scale leaves 25% free on both sides of the 105.4278 close, so
+  // these heights straddle it.
+  await page.getByRole("button", { name: "Draw profit & loss" }).click();
+  await expect(page.getByText("Drag from your stop loss up to your target")).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(700); // the smooth scroll to the chart
+  const box = (await canvas.boundingBox())!;
+  const x = box.x + box.width * 0.5;
+  await page.mouse.move(x, box.y + box.height * 0.7);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, box.y + box.height * 0.12, { steps: 8 });
+  await page.mouse.up();
+  await expect(stop).not.toHaveValue("");
+  await expect(target).not.toHaveValue("");
+  const drawnStop = Number(await stop.inputValue());
+  const drawnTarget = Number(await target.inputValue());
+  expect(drawnStop).toBeLessThan(105.4278);
+  expect(drawnTarget).toBeGreaterThan(105.4278);
+  await expect(page.locator('input[name="qty"]')).not.toHaveValue("");
+  await expect(page.getByText("Drag from your stop loss up to your target")).toBeHidden();
+
+  // Find the target line by its resize cursor, and drag it down a little.
+  await page.waitForTimeout(200);
+  const lineX = box.x + box.width * 0.82;
+  let lineY: number | null = null;
+  for (let y = box.y + 2; y < box.y + box.height * 0.5; y += 3) {
+    await page.mouse.move(lineX, y);
+    if ((await canvas.evaluate((el) => (el as HTMLElement).style.cursor)) === "ns-resize") {
+      lineY = y;
+      break;
+    }
+  }
+  expect(lineY).not.toBeNull();
+  await page.mouse.down();
+  await page.mouse.move(lineX, lineY! + 25, { steps: 5 });
+  await page.mouse.up();
+  expect(Number(await target.inputValue())).toBeLessThan(drawnTarget);
+  await expect(stop).toHaveValue(String(drawnStop));
+
+  await page.getByRole("button", { name: "Place buy order" }).click();
+  await expect(page.getByTestId("sim-positions")).toContainText("Buys at next open");
+});
+
+test("QP-E2E-012 scanner backtest: chart first, wallet and ticket beside it, daily/weekly/monthly", async ({
+  page,
+}) => {
+  // The fixture stack has no Nifty stocks, so the scanner's Backtest link is opened directly.
+  await page.goto("/scanner/backtest?ticker=DEMO&date=2022-06-01&universe=nifty500&lookback=20");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const chart = page.getByTestId("sim-chart");
+  await expect(chart).toBeVisible();
+  await expect(page.getByTestId("sim-date")).toHaveText("Wed, 1 Jun 2022");
+  await expect(page.getByRole("heading", { name: "Scan this day" })).toHaveCount(0);
+
+  // Chart on the left; the wallet, then the order ticket, on its right.
+  const chartBox = (await chart.boundingBox())!;
+  const walletBox = (await page.getByLabel("Simulation controls").boundingBox())!;
+  const ticketBox = (await page.getByRole("form", { name: "Order ticket" }).boundingBox())!;
+  expect(walletBox.x).toBeGreaterThan(chartBox.x + chartBox.width);
+  expect(ticketBox.x).toBeGreaterThan(chartBox.x + chartBox.width);
+  expect(ticketBox.y).toBeGreaterThan(walletBox.y);
+
+  const intervals = page.getByRole("group", { name: "Candle interval" });
+  const pressed = (name: string) => intervals.getByRole("button", { name, exact: true });
+  await expect(pressed("Daily")).toHaveAttribute("aria-pressed", "true");
+  await expect(chart).toContainText("DEMO · 2022-06-01");
+  await pressed("Weekly").click();
+  await expect(chart).toContainText("DEMO · week of 2022-05-30"); // the Monday
+  await pressed("Monthly").click();
+  await expect(chart).toContainText("DEMO · 2022-06");
+
+  // Trading works on monthly candles too: levels and the fill marker land on the month.
+  await page.locator("#sim-stop").fill("101");
+  await page.locator("#sim-target").fill("120");
+  await page.getByRole("button", { name: "Place buy order" }).click();
+  await page.getByRole("button", { name: "+1 Day" }).click();
+  await expect(page.getByTestId("sim-date")).toHaveText("Thu, 2 Jun 2022");
+  await expect(page.getByTestId("sim-events")).toContainText("₹107.93");
+
+  // Kept for this stock and day, without touching the simulator's own wallet.
+  await page.reload();
+  await expect(page.getByTestId("sim-date")).toHaveText("Thu, 2 Jun 2022");
+  expect(await page.evaluate(() => localStorage.getItem("qp-sim-v1"))).toBeNull();
+
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByTestId("sim-date")).toHaveText("Wed, 1 Jun 2022");
+  await expect(page.getByTestId("sim-positions")).toContainText("No open positions");
+
+  await page.getByRole("link", { name: "Scanner" }).first().click();
+  await expect(page).toHaveURL(/\/scanner/);
+});

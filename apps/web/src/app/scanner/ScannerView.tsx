@@ -266,6 +266,7 @@ function ScanResults({ scan }: { scan: BreakoutScan }) {
         resistanceLabel={ath ? "All-time high" : "Resistance"}
         rows={scan.broke_out}
         lookback={scan.lookback}
+        universe={scan.universe}
         testId="scan-broke-out"
       />
       <ResultTable
@@ -275,6 +276,7 @@ function ScanResults({ scan }: { scan: BreakoutScan }) {
         empty="No stock closed this close to its high."
         rows={scan.near}
         lookback={scan.lookback}
+        universe={scan.universe}
         testId="scan-near"
       />
       {scan.skipped.length > 0 && (
@@ -309,11 +311,13 @@ function ResultTable({
   lookback,
   testId,
   resistanceLabel,
+  universe,
 }: {
   title: string;
   note: string;
   empty: string;
   resistanceLabel: string;
+  universe: string;
   rows: ScanRow[];
   lookback: number;
   testId: string;
@@ -361,9 +365,10 @@ function ResultTable({
                   <td>
                     <Link
                       className="strategy-cta"
-                      href={`/strategies/breakout?${new URLSearchParams({
+                      href={`/scanner/backtest?${new URLSearchParams({
                         ticker: r.ticker,
-                        start: r.date,
+                        date: r.date,
+                        universe,
                         lookback: String(lookback),
                       }).toString()}`}
                     >

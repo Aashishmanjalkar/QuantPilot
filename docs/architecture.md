@@ -57,8 +57,12 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   failures are retried once, and the scan fails (502 → API 503) only if every fetch failed.
   The API waits up to 5 minutes for a scan, since a first Nifty 500 scan of a date is slow.
   The universe is today's membership applied to every date (survivorship bias, stated in the
-  UI). A result's Backtest link opens `/strategies/breakout?ticker&start&lookback`, which runs
-  from the scan day to today with the same entry channel.
+  UI). A result's Backtest link opens `/scanner/backtest?ticker&date&universe&lookback`: the
+  simulator's chart, wallet and order ticket for that one stock from the scan day. Each stock
+  and day has its own ₹1,00,000 wallet (`localStorage` `qp-backtest-v1:<ticker>:<date>`), so
+  opening one never changes the simulator's. That page links on to
+  `/strategies/breakout?ticker&start&lookback`, which runs the rules from the scan day to
+  today with the same entry channel.
   `mode=ath` measures against the all-time high instead (highest high of every bar since
   2000-01-01, the fixed fetch start, so "all-time" means since 2000 or listing; stocks with
   fewer than 250 earlier bars are skipped), and `support` is then the `lookback`-day base low.
