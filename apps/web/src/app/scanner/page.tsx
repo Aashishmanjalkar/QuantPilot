@@ -18,7 +18,7 @@ export default async function ScannerPage({
         <p className="lede">
           Go back to any trading day and see which Nifty 200 or Nifty 500 stocks were breaking out
           of their range, or sitting just below resistance, using only the prices known that day.
-          Pick one to backtest the breakout strategy from that day on.
+          Pick one to open its chart as of that day and trade it forward with a virtual wallet.
         </p>
       </header>
       <ScannerView initialAsOf={initialAsOf} initialUniverse={initialUniverse} />

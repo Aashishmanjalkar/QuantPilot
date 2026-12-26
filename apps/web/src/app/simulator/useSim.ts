@@ -22,20 +22,25 @@ export function latestDay(): string {
 }
 
 /** The saved simulation; `undefined` until the browser storage has been read. */
-export function useSim(): [Sim | null | undefined, (next: Sim | null) => void] {
+export function useSim(
+  key = SIM_STORAGE_KEY,
+): [Sim | null | undefined, (next: Sim | null) => void] {
   const [sim, setSim] = useState<Sim | null | undefined>(undefined);
   useEffect(() => {
-    setSim(loadSim());
+    setSim(loadSim(key));
     const onStorage = (e: StorageEvent) => {
-      if (e.key === SIM_STORAGE_KEY) setSim(loadSim());
+      if (e.key === key) setSim(loadSim(key));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
-  const update = useCallback((next: Sim | null) => {
-    saveSim(next);
-    setSim(next);
-  }, []);
+  }, [key]);
+  const update = useCallback(
+    (next: Sim | null) => {
+      saveSim(next, key);
+      setSim(next);
+    },
+    [key],
+  );
   return [sim, update];
 }
 

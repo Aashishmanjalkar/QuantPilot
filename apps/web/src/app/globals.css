@@ -1776,6 +1776,79 @@ td .strategy-cta {
   margin-bottom: var(--space-3);
 }
 
+.sim-draw-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* Backtest of one stock: wallet and order ticket beside the chart. */
+
+.backtest-head {
+  margin-bottom: var(--space-6);
+}
+
+.backtest-head h1 {
+  font-size: 32px;
+}
+
+.backtest-head p {
+  margin: var(--space-2) 0 0;
+  color: var(--secondary);
+}
+
+.sim-side .sim-deck {
+  position: static;
+  flex-direction: column;
+  align-items: stretch;
+  box-shadow: none;
+}
+
+.sim-side .sim-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.sim-side .sim-go {
+  margin-left: 0;
+}
+
+.sim-side .sim-go-btn {
+  flex: 1;
+  padding: 0 var(--space-2);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sim-side .sim-go-btn svg {
+  display: none;
+}
+
+/* The side column is tall, so the chart can be too. */
+.sim-workspace:has(.sim-side) .sim-chart {
+  height: 680px;
+}
+
+.sim-side .sim-ticket {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sim-side .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sim-side .span-2 {
+  grid-column: auto;
+}
+
+.sim-side .sim-ticket-actions .btn-primary {
+  width: 100%;
+}
+
 .sim-chart.picking .candle-canvas {
   cursor: crosshair;
 }
@@ -2089,6 +2162,9 @@ button.cal-cell {
 @media (max-width: 920px) {
   .sim-workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sim-workspace:has(.sim-side) .sim-chart {
+    height: 500px;
   }
   .sim-go {
     margin-left: 0;

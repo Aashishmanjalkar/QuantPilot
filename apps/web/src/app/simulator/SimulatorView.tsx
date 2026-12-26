@@ -14,6 +14,7 @@ import {
   type ScanRow,
   type ScanUniverse,
 } from "@/lib/api";
+import type { Interval } from "@/lib/candles";
 import { dayLabel, inr, num, pct } from "@/lib/format";
 import {
   DEFAULT_COST_PCT,
@@ -46,6 +47,12 @@ import { CALENDAR_SYMBOL, LOOKBACK_DAYS, latestDay, shiftDays, useBars, useSim }
 const STALE_DAYS = 10;
 /** Default position size: lose at most this share of the wallet if the stop is hit. */
 const RISK_PCT = 1;
+
+const INTERVALS: { value: Interval; label: string; lookbackDays: number }[] = [
+  { value: "D", label: "Daily", lookbackDays: LOOKBACK_DAYS },
+  { value: "W", label: "Weekly", lookbackDays: 365 * 5 },
+  { value: "M", label: "Monthly", lookbackDays: 365 * 10 },
+];
 
 const short = (ticker: string) => ticker.replace(/\.NS$/, "");
 
@@ -161,10 +168,25 @@ type Selected = { ticker: string; row: ScanRow | null };
 type Ticket = { qty: string | null; stop: string; target: string };
 const EMPTY_TICKET: Ticket = { qty: null, stop: "", target: "" };
 
-function Simulator({ sim, setSim }: { sim: Sim; setSim: (s: Sim | null) => void }) {
+/**
+ * The replay itself. With `focus` it is a backtest of that one stock: the chart comes first,
+ * with the wallet and the order ticket beside it instead of the scanner.
+ */
+export function Simulator({
+  sim,
+  setSim,
+  focus,
+}: {
+  sim: Sim;
+  setSim: (s: Sim | null) => void;
+  focus?: string;
+}) {
   const bars = useBars();
   const { ensure, get } = bars;
-  const [selected, setSelected] = useState<Selected | null>(null);
+  const [selected, setSelected] = useState<Selected | null>(
+    focus ? { ticker: focus, row: null } : null,
+  );
+  const [interval, setChartInterval] = useState<Interval>("D");
   const [ticket, setTicket] = useState<Ticket>(EMPTY_TICKET);
   const [ticketFor, setTicketFor] = useState<string | null>(null);
   const [pickMode, setPickMode] = useState<PickMode>(null);
@@ -202,6 +224,14 @@ function Simulator({ sim, setSim }: { sim: Sim; setSim: (s: Sim | null) => void 
       ensure(t, shiftDays(sim.date, -LOOKBACK_DAYS), sim.date).catch(() => {});
     }
   }, [ensure, held, sim.date]);
+
+  // Weekly and monthly candles need more years behind them than daily ones.
+  const selTicker = selected?.ticker;
+  useEffect(() => {
+    if (!selTicker) return;
+    const { lookbackDays } = INTERVALS.find((i) => i.value === interval)!;
+    ensure(selTicker, shiftDays(sim.date, -lookbackDays), sim.date).catch(() => {});
+  }, [ensure, selTicker, interval, sim.date]);
 
   const selLoaded = selected ? get(selected.ticker) : undefined;
   const selBars = useMemo(
@@ -370,7 +400,13 @@ function Simulator({ sim, setSim }: { sim: Sim; setSim: (s: Sim | null) => void 
   }
 
   function reset() {
-    if (window.confirm("End this simulation and clear the wallet? This cannot be undone.")) {
+    if (
+      window.confirm(
+        focus
+          ? "Start this backtest again from its first day? Its trades will be cleared."
+          : "End this simulation and clear the wallet? This cannot be undone.",
+      )
+    ) {
       setSim(null);
     }
   }
@@ -381,62 +417,65 @@ function Simulator({ sim, setSim }: { sim: Sim; setSim: (s: Sim | null) => void 
   const total = eq - sim.capital;
   const atEnd = sim.date >= latestDay();
 
-  return (
-    <>
-      <section className="sim-deck" aria-label="Simulation controls">
-        <div className="sim-day">
-          <span className="muted-sm">Simulated day</span>
-          <strong data-testid="sim-date">{dayLabel(sim.date)}</strong>
+  const showChart = selected !== null && selBars.length > 0 && !stale;
+  const deck = (
+    <section className="sim-deck" aria-label="Simulation controls">
+      <div className="sim-day">
+        <span className="muted-sm">Simulated day</span>
+        <strong data-testid="sim-date">{dayLabel(sim.date)}</strong>
+      </div>
+      <dl className="sim-figures num">
+        <div>
+          <dt>Wallet value</dt>
+          <dd data-testid="sim-equity">{inr(eq)}</dd>
         </div>
-        <dl className="sim-figures num">
-          <div>
-            <dt>Wallet value</dt>
-            <dd data-testid="sim-equity">{inr(eq)}</dd>
-          </div>
-          <div>
-            <dt>Today</dt>
-            <dd className={dayChange > 0 ? "pos" : dayChange < 0 ? "neg" : ""}>
-              {inr(dayChange, true)}
-            </dd>
-          </div>
-          <div>
-            <dt>Total</dt>
-            <dd className={total > 0 ? "pos" : total < 0 ? "neg" : ""}>
-              {inr(total, true)}{" "}
-              <span className="muted-sm">{pct((total / sim.capital) * 100)}</span>
-            </dd>
-          </div>
-          <div>
-            <dt>Free cash</dt>
-            <dd>{inr(available(sim))}</dd>
-          </div>
-        </dl>
-        <div className="sim-go" role="group" aria-label="Go ahead">
-          {(["day", "week", "month"] as const).map((span) => (
-            <button
-              key={span}
-              type="button"
-              className="btn-primary sim-go-btn"
-              disabled={busy || atEnd}
-              onClick={() => void go(span)}
-            >
-              +1 {span[0]!.toUpperCase() + span.slice(1)}
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </button>
-          ))}
+        <div>
+          <dt>Today</dt>
+          <dd className={dayChange > 0 ? "pos" : dayChange < 0 ? "neg" : ""}>
+            {inr(dayChange, true)}
+          </dd>
         </div>
-        <div className="sim-links">
+        <div>
+          <dt>Total</dt>
+          <dd className={total > 0 ? "pos" : total < 0 ? "neg" : ""}>
+            {inr(total, true)} <span className="muted-sm">{pct((total / sim.capital) * 100)}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Free cash</dt>
+          <dd>{inr(available(sim))}</dd>
+        </div>
+      </dl>
+      <div className="sim-go" role="group" aria-label="Go ahead">
+        {(["day", "week", "month"] as const).map((span) => (
+          <button
+            key={span}
+            type="button"
+            className="btn-primary sim-go-btn"
+            disabled={busy || atEnd}
+            onClick={() => void go(span)}
+          >
+            +1 {span[0]!.toUpperCase() + span.slice(1)}
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        ))}
+      </div>
+      <div className="sim-links">
+        {!focus && (
           <Link href="/simulator/wallet" className="seg-btn">
             Wallet &amp; calendar
           </Link>
-          <button type="button" className="seg-btn" onClick={reset}>
-            Reset
-          </button>
-        </div>
-      </section>
-
+        )}
+        <button type="button" className="seg-btn" onClick={reset}>
+          Reset
+        </button>
+      </div>
+    </section>
+  );
+  const messages = (
+    <>
       {busy && (
         <p className="muted-sm" role="status">
           Playing forward…
@@ -453,27 +492,58 @@ function Simulator({ sim, setSim }: { sim: Sim; setSim: (s: Sim | null) => void 
       {lastEvents.length > 0 && (
         <EventList events={lastEvents} onDismiss={() => setLastEvents([])} />
       )}
+    </>
+  );
+  const orderTicket = showChart && (
+    <OrderTicket
+      sim={sim}
+      active={active}
+      refPrice={refPrice}
+      ticket={ticket}
+      qtyText={qtyText}
+      setTicket={setTicket}
+      pickMode={pickMode}
+      setPickMode={(m) => {
+        setDrawing(false);
+        setPickMode(m);
+      }}
+      setRMultiple={setRMultiple}
+      onSubmit={submitOrder}
+      onCancel={() => active && apply(cancelOrder(sim, active.id))}
+      onExit={() => active && apply(setExitRequested(sim, active.id, !active.exitRequested))}
+    />
+  );
+
+  return (
+    <>
+      {!focus && deck}
+
+      {!focus && messages}
 
       <div className="sim-workspace">
         <section className="card sim-chart-card" ref={chartRef}>
           <div className="card-head">
-            <div className="sim-pick">
-              <TickerSearch
-                inputId="sim-ticker"
-                value={search}
-                onChange={setSearch}
-                onSelect={(m) => {
-                  setSearch("");
-                  select(m.symbol, null);
-                }}
-                placeholder="Search any stock, e.g. Infosys"
-                ariaLabel="Search a stock to trade"
-              />
-            </div>
+            {focus ? (
+              <h2>{short(focus)}</h2>
+            ) : (
+              <div className="sim-pick">
+                <TickerSearch
+                  inputId="sim-ticker"
+                  value={search}
+                  onChange={setSearch}
+                  onSelect={(m) => {
+                    setSearch("");
+                    select(m.symbol, null);
+                  }}
+                  placeholder="Search any stock, e.g. Infosys"
+                  ariaLabel="Search a stock to trade"
+                />
+              </div>
+            )}
             {selected && (
               <span className="muted-sm">
-                {short(selected.ticker)}
-                {refPrice !== null && <> · last close {inr(refPrice)}</>}
+                {!focus && <>{short(selected.ticker)} · </>}
+                {refPrice !== null && <>last close {inr(refPrice)}</>}
               </span>
             )}
           </div>
@@ -495,35 +565,50 @@ function Simulator({ sim, setSim }: { sim: Sim; setSim: (s: Sim | null) => void 
               {short(selected.ticker)} was not trading around {sim.date}.
             </p>
           )}
-          {selected && selBars.length > 0 && !stale && (
+          {showChart && (
             <>
-              {!active && (
-                <div className="sim-draw-bar" role="group" aria-label="Profit and loss zones">
-                  <button
-                    type="button"
-                    className="seg-btn"
-                    aria-pressed={drawing}
-                    onClick={toggleDrawing}
-                  >
-                    Draw profit &amp; loss
-                  </button>
-                  <button type="button" className="seg-btn" onClick={suggestLevels}>
-                    Suggest levels
-                  </button>
-                  {hasLevels && (
+              <div className="sim-draw-bar">
+                <div className="seg" role="group" aria-label="Candle interval">
+                  {INTERVALS.map((i) => (
+                    <button
+                      key={i.value}
+                      type="button"
+                      aria-pressed={interval === i.value}
+                      onClick={() => setChartInterval(i.value)}
+                    >
+                      {i.label}
+                    </button>
+                  ))}
+                </div>
+                {!active && (
+                  <div className="sim-draw-tools" role="group" aria-label="Profit and loss zones">
                     <button
                       type="button"
                       className="seg-btn"
-                      onClick={() => setTicket((t) => ({ ...t, stop: "", target: "" }))}
+                      aria-pressed={drawing}
+                      onClick={toggleDrawing}
                     >
-                      Clear
+                      Draw profit &amp; loss
                     </button>
-                  )}
-                </div>
-              )}
+                    <button type="button" className="seg-btn" onClick={suggestLevels}>
+                      Suggest levels
+                    </button>
+                    {hasLevels && (
+                      <button
+                        type="button"
+                        className="seg-btn"
+                        onClick={() => setTicket((t) => ({ ...t, stop: "", target: "" }))}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
               <SimChart
                 ticker={selected.ticker}
                 bars={selBars}
+                interval={interval}
                 trades={chartTrades}
                 draft={draft}
                 drawing={drawing}
@@ -532,33 +617,23 @@ function Simulator({ sim, setSim }: { sim: Sim; setSim: (s: Sim | null) => void 
                 pickMode={pickMode}
                 onPick={onPick}
               />
-              <OrderTicket
-                sim={sim}
-                active={active}
-                refPrice={refPrice}
-                ticket={ticket}
-                qtyText={qtyText}
-                setTicket={setTicket}
-                pickMode={pickMode}
-                setPickMode={(m) => {
-                  setDrawing(false);
-                  setPickMode(m);
-                }}
-                setRMultiple={setRMultiple}
-                onSubmit={submitOrder}
-                onCancel={() => active && apply(cancelOrder(sim, active.id))}
-                onExit={() =>
-                  active && apply(setExitRequested(sim, active.id, !active.exitRequested))
-                }
-              />
+              {!focus && orderTicket}
             </>
           )}
         </section>
 
-        <ScanPanel date={sim.date} selected={selected?.ticker ?? null} onSelect={select} />
+        {focus ? (
+          <aside className="sim-side" aria-label="Wallet and position">
+            {deck}
+            {messages}
+            {orderTicket && <div className="card">{orderTicket}</div>}
+          </aside>
+        ) : (
+          <ScanPanel date={sim.date} selected={selected?.ticker ?? null} onSelect={select} />
+        )}
       </div>
 
-      <Positions sim={sim} onView={(t) => select(t, null)} apply={apply} />
+      <Positions sim={sim} onView={focus ? undefined : (t) => select(t, null)} apply={apply} />
     </>
   );
 }
@@ -967,7 +1042,8 @@ function Positions({
   apply,
 }: {
   sim: Sim;
-  onView: (ticker: string) => void;
+  /** Opens a stock's chart; absent when the page is about one stock. */
+  onView?: (ticker: string) => void;
   apply: (r: Result) => boolean;
 }) {
   const active = sim.trades.filter((t) => t.status === "pending" || t.status === "open");
@@ -979,8 +1055,13 @@ function Positions({
           <h2>Positions</h2>
           <p className="section-note">
             Booked so far:{" "}
-            <b className={booked > 0 ? "pos" : booked < 0 ? "neg" : ""}>{inr(booked, true)}</b> ·{" "}
-            <Link href="/simulator/wallet">full history</Link>
+            <b className={booked > 0 ? "pos" : booked < 0 ? "neg" : ""}>{inr(booked, true)}</b>
+            {onView && (
+              <>
+                {" "}
+                · <Link href="/simulator/wallet">full history</Link>
+              </>
+            )}
           </p>
         </div>
         <span className="muted-sm num">{active.length}</span>
@@ -1027,9 +1108,11 @@ function Positions({
                       </span>
                     </td>
                     <td className="sim-row-actions">
-                      <button type="button" className="seg-btn" onClick={() => onView(t.ticker)}>
-                        Chart
-                      </button>
+                      {onView && (
+                        <button type="button" className="seg-btn" onClick={() => onView(t.ticker)}>
+                          Chart
+                        </button>
+                      )}
                       {t.status === "pending" ? (
                         <button
                           type="button"

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { rsiPoints, toCandles, tradeMarks, type PriceBar } from "./candles";
+import {
+  candleTimeAt,
+  futureTimes,
+  rsiPoints,
+  toCandles,
+  tradeMarks,
+  type PriceBar,
+} from "./candles";
 
 const bar = (date: string, open: number, high: number, low: number, close: number): PriceBar => ({
   date,
@@ -36,6 +43,35 @@ describe("toCandles", () => {
       ["2024-01-31", 10, 11],
       ["2024-02-01", 11, 8],
     ]);
+  });
+});
+
+describe("candleTimeAt", () => {
+  // A week that opened on Tuesday (Monday was a holiday) starts on that Tuesday.
+  const times = ["2024-01-23", "2024-01-29", "2024-02-05"];
+
+  it("finds the candle covering a date", () => {
+    expect(candleTimeAt(times, "2024-01-29")).toBe("2024-01-29");
+    expect(candleTimeAt(times, "2024-02-02")).toBe("2024-01-29");
+    expect(candleTimeAt(times, "2024-02-09")).toBe("2024-02-05");
+  });
+
+  it("has none for a date before the first candle", () => {
+    expect(candleTimeAt(times, "2024-01-22")).toBeUndefined();
+  });
+});
+
+describe("futureTimes", () => {
+  it("skips weekends for daily candles", () => {
+    expect(futureTimes("2024-02-02", 2, "D")).toEqual(["2024-02-05", "2024-02-06"]);
+  });
+
+  it("continues on Mondays for weekly candles", () => {
+    expect(futureTimes("2024-01-23", 2, "W")).toEqual(["2024-01-29", "2024-02-05"]);
+  });
+
+  it("continues on the first of each month for monthly candles, across a year end", () => {
+    expect(futureTimes("2023-11-30", 3, "M")).toEqual(["2023-12-01", "2024-01-01", "2024-02-01"]);
   });
 });
 

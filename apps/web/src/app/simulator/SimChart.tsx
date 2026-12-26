@@ -18,11 +18,12 @@ import {
   type SeriesMarker,
   type Time,
 } from "lightweight-charts";
-import { useEffect, useRef, useState } from "react";
-import { drawnLevels, futureWeekdays, tick, type Bar, type Trade } from "@/lib/simulator";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { candleTimeAt, futureTimes, toCandles, type Interval } from "@/lib/candles";
+import { drawnLevels, tick, type Bar, type Trade } from "@/lib/simulator";
 
-/** Weekdays a zone reaches past the current day: room to see the plan, no prices shown. */
-const FUTURE_DAYS = 12;
+/** Candles a zone reaches past the current day: room to see the plan, no prices shown. */
+const FUTURE_CANDLES = 12;
 
 /** Share of the entry price kept free above and below it while drawing. */
 const DRAW_ROOM = 0.25;
@@ -76,6 +77,12 @@ function zoneOptions(entry: number) {
   };
 }
 
+/** What the candle covers: a day, or the week or month holding its first trading day. */
+function candleLabel(date: string, interval: Interval): string {
+  if (interval === "D") return date;
+  return interval === "W" ? `week of ${date}` : date.slice(0, 7);
+}
+
 const price = (v: number) =>
   v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -86,7 +93,8 @@ const price = (v: number) =>
  */
 export function SimChart({
   ticker,
-  bars,
+  bars: daily,
+  interval,
   trades,
   draft,
   drawing,
@@ -98,6 +106,8 @@ export function SimChart({
   ticker: string;
   /** Daily bars, ascending, none after the current day. */
   bars: Bar[];
+  /** Candle size the daily bars are rolled up to. */
+  interval: Interval;
   /** This ticker's filled trades (open or closed). */
   trades: Trade[];
   /** Levels of the order being planned (or the open position being adjusted). */
@@ -110,6 +120,14 @@ export function SimChart({
   pickMode: PickMode;
   onPick: (mode: Exclude<PickMode, null>, price: number) => void;
 }) {
+  // `date` of a weekly or monthly bar is its first trading day.
+  const bars = useMemo<Bar[]>(
+    () =>
+      interval === "D"
+        ? daily
+        : toCandles(daily, interval).map(({ time, ...rest }) => ({ date: time, ...rest })),
+    [daily, interval],
+  );
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -323,28 +341,31 @@ export function SimChart({
     const last = bars[bars.length - 1];
     anchor.current?.setData(
       last
-        ? futureWeekdays(last.date, FUTURE_DAYS).map((d) => ({
+        ? futureTimes(last.date, FUTURE_CANDLES, interval).map((d) => ({
             time: d as Time,
             value: last.close,
           }))
         : [],
     );
     const marks: SeriesMarker<Time>[] = [];
+    const times = bars.map((b) => b.date);
     for (const t of trades) {
-      if (t.entryDate) {
+      const entryTime = t.entryDate && candleTimeAt(times, t.entryDate);
+      const exitTime = t.exitDate && candleTimeAt(times, t.exitDate);
+      if (entryTime) {
         marks.push({
-          time: t.entryDate as Time,
+          time: entryTime as Time,
           position: "belowBar",
           shape: "arrowUp",
           color: p.up,
           text: "Buy",
         });
       }
-      if (t.exitDate && t.exitReason) {
+      if (exitTime && t.exitReason) {
         const text =
           t.exitReason === "target" ? "Target" : t.exitReason === "stop" ? "Stop" : "Exit";
         marks.push({
-          time: t.exitDate as Time,
+          time: exitTime as Time,
           position: "aboveBar",
           shape: "arrowDown",
           color: t.exitReason === "stop" ? p.down : p.up,
@@ -353,29 +374,31 @@ export function SimChart({
       }
     }
     markers.current.setMarkers(
-      marks.sort((a, b) => ((a.time as string) < (b.time as string) ? -1 : 1)),
+      marks.sort((a, b) => (a.time as string).localeCompare(b.time as string)),
     );
     const ts = chart.current?.timeScale();
-    // Frame the last ~6 months once per stock; later days keep the user's scroll.
-    if (ts && framed.current !== ticker && bars.length > 0) {
-      framed.current = ticker;
+    // Frame the latest candles once per stock and interval, and again when older history
+    // arrives; later days keep the user's scroll.
+    const frame = `${ticker}|${interval}|${bars[0]?.date}`;
+    if (ts && framed.current !== frame && bars.length > 0) {
+      framed.current = frame;
       ts.setVisibleLogicalRange({
         from: Math.max(0, bars.length - 130),
-        to: bars.length + FUTURE_DAYS,
+        to: bars.length + FUTURE_CANDLES,
       });
     }
-  }, [ticker, bars, trades, themeTick]);
+  }, [ticker, bars, interval, trades, themeTick]);
 
   // Zones of closed trades.
   useEffect(() => {
     const c = chart.current;
     if (!c) return;
     const created: ISeriesApi<"Baseline">[] = [];
+    const all = bars.map((b) => b.date);
     for (const t of trades) {
       if (t.status !== "closed" || !t.entryDate || !t.exitDate || t.entryPrice === null) continue;
-      const times = bars
-        .filter((b) => b.date >= t.entryDate! && b.date <= t.exitDate!)
-        .map((b) => b.date);
+      const from = candleTimeAt(all, t.entryDate) ?? t.entryDate;
+      const times = all.filter((d) => d >= from && d <= t.exitDate!);
       for (const value of [t.target, t.stop]) {
         const s = c.addSeries(BaselineSeries, zoneOptions(t.entryPrice));
         s.setData(times.map((d) => ({ time: d as Time, value })));
@@ -392,7 +415,12 @@ export function SimChart({
   // while the levels move, so dragging only updates their data.
   const open = trades.find((t) => t.status === "open");
   const lastDate = bars[bars.length - 1]?.date;
-  const liveFrom = open?.entryDate ?? lastDate;
+  const liveFrom = open?.entryDate
+    ? (candleTimeAt(
+        bars.map((b) => b.date),
+        open.entryDate,
+      ) ?? open.entryDate)
+    : lastDate;
   const hasLive = draft !== null;
   useEffect(() => {
     const c = chart.current;
@@ -403,7 +431,7 @@ export function SimChart({
     const zone: LiveZone = {
       times: [
         ...bars.filter((b) => b.date >= liveFrom).map((b) => b.date),
-        ...futureWeekdays(lastDate, FUTURE_DAYS),
+        ...futureTimes(lastDate, FUTURE_CANDLES, interval),
       ],
       target: add("Target"),
       stop: add("Stop"),
@@ -424,7 +452,7 @@ export function SimChart({
       c.removeSeries(zone.stop);
       cs.removePriceLine(zone.entry);
     };
-  }, [bars, liveFrom, lastDate, hasLive, themeTick]);
+  }, [bars, interval, liveFrom, lastDate, hasLive, themeTick]);
 
   const { entry = null, stop = null, target = null } = draft ?? {};
   useEffect(() => {
@@ -438,7 +466,7 @@ export function SimChart({
       series.applyOptions({ baseValue: { type: "price", price: entry } });
       series.setData(value === null ? [] : zone.times.map((d) => ({ time: d as Time, value })));
     }
-  }, [entry, stop, target, bars, liveFrom, lastDate, hasLive, themeTick]);
+  }, [entry, stop, target, bars, interval, liveFrom, lastDate, hasLive, themeTick]);
 
   // A stock at its high fills the scale, so make room above and below to draw in.
   useEffect(() => {
@@ -484,7 +512,7 @@ export function SimChart({
           aria-live="off"
         >
           <span className="ohlc-name">
-            {ticker.replace(/\.NS$/, "")} · {bar.date}
+            {ticker.replace(/\.NS$/, "")} · {candleLabel(bar.date, interval)}
           </span>
           <span>
             O<b>{price(bar.open)}</b>

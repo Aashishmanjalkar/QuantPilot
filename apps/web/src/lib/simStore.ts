@@ -4,6 +4,10 @@ import type { Sim } from "./simulator";
 /** Where the simulator keeps its wallet: this browser only, no account needed. */
 export const SIM_STORAGE_KEY = "qp-sim-v1";
 
+/** A backtest opened from the scanner keeps its own wallet, apart from the simulator's. */
+export const backtestStorageKey = (ticker: string, date: string) =>
+  `qp-backtest-v1:${ticker}:${date}`;
+
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const money = z.number().finite();
 
@@ -62,18 +66,18 @@ export function parseSim(raw: string | null): Sim | null {
   }
 }
 
-export function loadSim(): Sim | null {
+export function loadSim(key = SIM_STORAGE_KEY): Sim | null {
   try {
-    return parseSim(localStorage.getItem(SIM_STORAGE_KEY));
+    return parseSim(localStorage.getItem(key));
   } catch {
     return null;
   }
 }
 
-export function saveSim(sim: Sim | null): void {
+export function saveSim(sim: Sim | null, key = SIM_STORAGE_KEY): void {
   try {
-    if (sim) localStorage.setItem(SIM_STORAGE_KEY, JSON.stringify(sim));
-    else localStorage.removeItem(SIM_STORAGE_KEY);
+    if (sim) localStorage.setItem(key, JSON.stringify(sim));
+    else localStorage.removeItem(key);
   } catch {
     // Storage full or disabled: the session still works, it just isn't kept.
   }
