@@ -61,6 +61,7 @@ Current IDs (milestone 1):
 | QP-E2E-008 | Commission and slippage info tips open on click/hover, close on Escape | same |
 | QP-E2E-009 | A breakout run with a stop loss stores it, marks stopped trades, shows it on the run | same |
 | QP-E2E-010 | Simulator: an order fills at the next open, a touched stop books a loss, the wallet and calendar show it | same |
+| QP-E2E-011 | Simulator: no levels until the user draws them; a stroke sets stop and target, and a line can be dragged | same |
 | QP-REG-001 | Leaving a results page (New backtest, logo) does not crash: chart series cleanup after the chart is removed | same |
 
 Retired IDs: none.

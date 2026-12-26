@@ -6,6 +6,7 @@ import {
   createSim,
   dailyPnl,
   datesFor,
+  drawnLevels,
   equity,
   futureWeekdays,
   maxDrawdownPct,
@@ -13,6 +14,7 @@ import {
   placeOrder,
   realized,
   setExitRequested,
+  suggestedQty,
   type Bar,
   type Sim,
 } from "./simulator";
@@ -248,5 +250,28 @@ describe("wallet helpers", () => {
 
   it("lists future weekdays only", () => {
     expect(futureWeekdays("2021-01-08", 3)).toEqual(["2021-01-11", "2021-01-12", "2021-01-13"]);
+  });
+});
+
+describe("drawing levels", () => {
+  it("splits a stroke across the entry into stop and target, in either direction", () => {
+    expect(drawnLevels(100, 95.02, 110.04)).toEqual({ stop: 95, target: 110.05 });
+    expect(drawnLevels(100, 110, 95)).toEqual({ stop: 95, target: 110 });
+  });
+
+  it("sets one side, where the stroke ended, when it stays on that side", () => {
+    expect(drawnLevels(100, 92, 95)).toEqual({ stop: 95 });
+    expect(drawnLevels(100, 120, 110)).toEqual({ target: 110 });
+    expect(drawnLevels(100, 100, 100)).toEqual({});
+  });
+
+  it("sizes the order from the drawn stop, capped by cash", () => {
+    const sim = createSim({ startDate: "2021-01-04", capital: 10_000, costPct: 0 });
+    // Risk 1% of 10,000 = 100: at 5 a share that is 20 shares.
+    expect(suggestedQty(sim, 100, 95, 1)).toBe(20);
+    // At 0.5 a share risk allows 200, but cash buys only 100.
+    expect(suggestedQty(sim, 100, 99.5, 1)).toBe(100);
+    expect(suggestedQty(sim, 100, 0, 1)).toBeNull();
+    expect(suggestedQty(sim, 100, 101, 1)).toBeNull();
   });
 });

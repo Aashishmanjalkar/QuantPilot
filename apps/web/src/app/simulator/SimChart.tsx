@@ -6,9 +6,11 @@ import {
   ColorType,
   CrosshairMode,
   HistogramSeries,
+  LineSeries,
   LineStyle,
   createChart,
   createSeriesMarkers,
+  type AutoscaleInfo,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -17,12 +19,18 @@ import {
   type Time,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
-import { futureWeekdays, type Bar, type Trade } from "@/lib/simulator";
+import { drawnLevels, futureWeekdays, tick, type Bar, type Trade } from "@/lib/simulator";
 
 /** Weekdays a zone reaches past the current day: room to see the plan, no prices shown. */
 const FUTURE_DAYS = 12;
 
-export type Levels = { entry: number; stop: number; target: number };
+/** Share of the entry price kept free above and below it while drawing. */
+const DRAW_ROOM = 0.25;
+/** How close (px) the pointer must be to a level to grab it. */
+const GRAB_PX = 6;
+
+/** Levels being planned; null until drawn or typed. */
+export type DraftLevels = { entry: number; stop: number | null; target: number | null };
 export type PickMode = "stop" | "target" | null;
 
 function palette() {
@@ -43,18 +51,47 @@ function palette() {
   };
 }
 
+type LiveZone = {
+  times: string[];
+  target: ISeriesApi<"Baseline">;
+  stop: ISeriesApi<"Baseline">;
+  entry: IPriceLine;
+};
+
+/** Green above the entry, red below it. */
+function zoneOptions(entry: number) {
+  const p = palette();
+  return {
+    baseValue: { type: "price" as const, price: entry },
+    topLineColor: p.up,
+    topFillColor1: p.upZone,
+    topFillColor2: p.upZone,
+    bottomLineColor: p.down,
+    bottomFillColor1: p.downZone,
+    bottomFillColor2: p.downZone,
+    lineWidth: 1 as const,
+    priceLineVisible: false,
+    lastValueVisible: false,
+    crosshairMarkerVisible: false,
+  };
+}
+
 const price = (v: number) =>
   v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
  * Candles and volume up to the simulator's current day, with each trade drawn like a
- * long-position tool: green from entry to target, red from entry to stop.
+ * long-position tool: green from entry to target, red from entry to stop. In drawing mode a
+ * stroke sets the levels; afterwards the stop and target lines can be dragged.
  */
 export function SimChart({
   ticker,
   bars,
   trades,
-  preview,
+  draft,
+  drawing,
+  onLevels,
+  onDrawn,
   pickMode,
   onPick,
 }: {
@@ -64,7 +101,12 @@ export function SimChart({
   /** This ticker's filled trades (open or closed). */
   trades: Trade[];
   /** Levels of the order being planned (or the open position being adjusted). */
-  preview: Levels | null;
+  draft: DraftLevels | null;
+  drawing: boolean;
+  /** Called on every move while drawing or dragging a level. */
+  onLevels: (levels: { stop: number | null; target: number | null }) => void;
+  /** Called when a stroke ends with both levels set. */
+  onDrawn: () => void;
   pickMode: PickMode;
   onPick: (mode: Exclude<PickMode, null>, price: number) => void;
 }) {
@@ -75,8 +117,12 @@ export function SimChart({
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const shown = useRef<Bar[]>([]);
   const framed = useRef("");
+  const live = useRef<LiveZone | null>(null);
+  const anchor = useRef<ISeriesApi<"Line"> | null>(null);
   const pick = useRef({ pickMode, onPick });
   pick.current = { pickMode, onPick };
+  const draw = useRef({ draft, drawing, onLevels, onDrawn });
+  draw.current = { draft, drawing, onLevels, onDrawn };
   const [hovered, setHovered] = useState<Bar | null>(null);
   const [themeTick, setThemeTick] = useState(0);
 
@@ -98,6 +144,14 @@ export function SimChart({
       priceLineVisible: false,
     });
     c.priceScale("volume").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    // Invisible points on the coming days: the view must not jump when a zone appears.
+    anchor.current = c.addSeries(LineSeries, {
+      color: "transparent",
+      lastValueVisible: false,
+      priceLineVisible: false,
+      crosshairMarkerVisible: false,
+      autoscaleInfoProvider: () => null,
+    });
     chart.current = c;
     candles.current = cs;
     volume.current = vs;
@@ -145,7 +199,98 @@ export function SimChart({
       if (value !== null && value > 0) cb(mode, Math.round(value * 100) / 100);
     });
 
+    // Drawing and dragging levels. Pointer events come before the mouse and touch events
+    // the chart pans with, so panning can be switched off for the stroke.
+    const yOf = (e: PointerEvent) => {
+      const y = e.clientY - el.getBoundingClientRect().top;
+      return Math.max(0, Math.min(c.paneSize().height - 1, y));
+    };
+    const priceAt = (e: PointerEvent) => tick(cs.coordinateToPrice(yOf(e)) ?? 0);
+    const inPane = (e: PointerEvent) => {
+      const box = el.getBoundingClientRect();
+      const { width, height } = c.paneSize();
+      return e.clientX - box.left < width && e.clientY - box.top < height;
+    };
+    const levelAt = (e: PointerEvent): "stop" | "target" | null => {
+      const zone = live.current;
+      const { draft: d } = draw.current;
+      if (!zone || !d || pick.current.pickMode || !inPane(e)) return null;
+      const x = e.clientX - el.getBoundingClientRect().left;
+      const from = c.timeScale().timeToCoordinate(zone.times[0] as Time);
+      const to = c.timeScale().timeToCoordinate(zone.times[zone.times.length - 1] as Time);
+      if (from === null || to === null || x < from - GRAB_PX || x > to + GRAB_PX) return null;
+      let best: "stop" | "target" | null = null;
+      let bestGap = GRAB_PX + 1;
+      for (const side of ["stop", "target"] as const) {
+        const y = d[side] === null ? null : cs.priceToCoordinate(d[side]);
+        const gap = y === null ? Infinity : Math.abs(y - yOf(e));
+        if (gap < bestGap) [best, bestGap] = [side, gap];
+      }
+      return best;
+    };
+    let endStroke: (() => void) | null = null;
+
+    const onDown = (e: PointerEvent) => {
+      if (endStroke || e.button !== 0 || !e.isPrimary) return;
+      const { draft: base, drawing: isDrawing } = draw.current;
+      if (!base || !inPane(e)) return;
+      const side = isDrawing ? null : levelAt(e);
+      if (!isDrawing && !side) return;
+      const start = priceAt(e);
+      let levels = { stop: base.stop, target: base.target };
+      const update = (ev: PointerEvent) => {
+        const p = priceAt(ev);
+        if (isDrawing) {
+          levels = {
+            stop: base.stop,
+            target: base.target,
+            ...drawnLevels(base.entry, start, p),
+          };
+        } else if (side && p > 0) levels = { ...levels, [side]: p };
+        draw.current.onLevels(levels);
+      };
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId === e.pointerId) update(ev);
+      };
+      const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
+        endStroke?.();
+        if (isDrawing && levels.stop !== null && levels.target !== null) draw.current.onDrawn();
+      };
+      // Hold the price scale still, or it would move under the pointer.
+      const scale = c.priceScale("right");
+      const autoScale = scale.options().autoScale;
+      scale.applyOptions({ autoScale: false });
+      c.applyOptions({ handleScroll: false });
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      endStroke = () => {
+        endStroke = null;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        scale.applyOptions({ autoScale });
+        c.applyOptions({ handleScroll: true });
+      };
+      if (isDrawing) update(e);
+    };
+    const onHover = (e: PointerEvent) => {
+      if (endStroke) return;
+      el.style.cursor = !draw.current.drawing && levelAt(e) ? "ns-resize" : "";
+    };
+    const onTouch = (e: TouchEvent) => {
+      if (endStroke) e.preventDefault(); // keep the page from scrolling away
+    };
+    el.addEventListener("pointerdown", onDown, true);
+    el.addEventListener("pointermove", onHover);
+    el.addEventListener("touchstart", onTouch, { capture: true, passive: false });
+
     return () => {
+      endStroke?.();
+      el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("pointermove", onHover);
+      el.removeEventListener("touchstart", onTouch, true);
       observer.disconnect();
       c.remove();
       chart.current = null;
@@ -174,6 +319,15 @@ export function SimChart({
         value: b.volume,
         color: b.close >= b.open ? p.upVolume : p.downVolume,
       })),
+    );
+    const last = bars[bars.length - 1];
+    anchor.current?.setData(
+      last
+        ? futureWeekdays(last.date, FUTURE_DAYS).map((d) => ({
+            time: d as Time,
+            value: last.close,
+          }))
+        : [],
     );
     const marks: SeriesMarker<Time>[] = [];
     for (const t of trades) {
@@ -212,73 +366,106 @@ export function SimChart({
     }
   }, [ticker, bars, trades, themeTick]);
 
-  // Position zones: one green and one red baseline area per trade, plus the planned one.
+  // Zones of closed trades.
   useEffect(() => {
     const c = chart.current;
-    const last = bars[bars.length - 1];
-    if (!c || !last) return;
-    const p = palette();
-    const zones: { from: string; to: string | null; levels: Levels }[] = trades
-      .filter((t) => t.entryDate && t.entryPrice !== null)
-      .map((t) => ({
-        from: t.entryDate!,
-        to: t.status === "closed" ? t.exitDate : null,
-        levels: { entry: t.entryPrice!, stop: t.stop, target: t.target },
-      }));
-    const openZone = zones.find((z) => z.to === null);
-    if (preview) {
-      if (openZone)
-        openZone.levels = preview; // adjusting an open position
-      else zones.push({ from: last.date, to: null, levels: preview });
-    }
-
+    if (!c) return;
     const created: ISeriesApi<"Baseline">[] = [];
-    for (const z of zones) {
+    for (const t of trades) {
+      if (t.status !== "closed" || !t.entryDate || !t.exitDate || t.entryPrice === null) continue;
       const times = bars
-        .filter((b) => b.date >= z.from && (z.to === null || b.date <= z.to))
+        .filter((b) => b.date >= t.entryDate! && b.date <= t.exitDate!)
         .map((b) => b.date);
-      if (z.to === null) times.push(...futureWeekdays(last.date, FUTURE_DAYS));
-      for (const [value, isTarget] of [
-        [z.levels.target, true],
-        [z.levels.stop, false],
-      ] as const) {
-        const s = c.addSeries(BaselineSeries, {
-          baseValue: { type: "price", price: z.levels.entry },
-          topLineColor: p.up,
-          topFillColor1: p.upZone,
-          topFillColor2: p.upZone,
-          bottomLineColor: p.down,
-          bottomFillColor1: p.downZone,
-          bottomFillColor2: p.downZone,
-          lineWidth: 1,
-          priceLineVisible: false,
-          lastValueVisible: z.to === null,
-          crosshairMarkerVisible: false,
-          title: z.to === null ? (isTarget ? "Target" : "Stop") : "",
-        });
-        s.setData(times.map((t) => ({ time: t as Time, value })));
+      for (const value of [t.target, t.stop]) {
+        const s = c.addSeries(BaselineSeries, zoneOptions(t.entryPrice));
+        s.setData(times.map((d) => ({ time: d as Time, value })));
         created.push(s);
       }
-    }
-
-    let entryLine: IPriceLine | null = null;
-    const active = preview ?? openZone?.levels;
-    if (active && candles.current) {
-      entryLine = candles.current.createPriceLine({
-        price: active.entry,
-        color: p.entry,
-        lineWidth: 1,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: "Entry",
-      });
     }
     return () => {
       if (chart.current !== c) return; // already removed with the chart
       for (const s of created) c.removeSeries(s);
-      if (entryLine) candles.current?.removePriceLine(entryLine);
     };
-  }, [bars, trades, preview, themeTick]);
+  }, [bars, trades, themeTick]);
+
+  // The live zone: the open position, or the order being drawn. Its series stay in place
+  // while the levels move, so dragging only updates their data.
+  const open = trades.find((t) => t.status === "open");
+  const lastDate = bars[bars.length - 1]?.date;
+  const liveFrom = open?.entryDate ?? lastDate;
+  const hasLive = draft !== null;
+  useEffect(() => {
+    const c = chart.current;
+    const cs = candles.current;
+    if (!c || !cs || !hasLive || !liveFrom || !lastDate) return;
+    const add = (title: string) =>
+      c.addSeries(BaselineSeries, { ...zoneOptions(0), lastValueVisible: true, title });
+    const zone: LiveZone = {
+      times: [
+        ...bars.filter((b) => b.date >= liveFrom).map((b) => b.date),
+        ...futureWeekdays(lastDate, FUTURE_DAYS),
+      ],
+      target: add("Target"),
+      stop: add("Stop"),
+      entry: cs.createPriceLine({
+        price: 0,
+        color: palette().entry,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: "Entry",
+      }),
+    };
+    live.current = zone;
+    return () => {
+      live.current = null;
+      if (chart.current !== c) return; // already removed with the chart
+      c.removeSeries(zone.target);
+      c.removeSeries(zone.stop);
+      cs.removePriceLine(zone.entry);
+    };
+  }, [bars, liveFrom, lastDate, hasLive, themeTick]);
+
+  const { entry = null, stop = null, target = null } = draft ?? {};
+  useEffect(() => {
+    const zone = live.current;
+    if (!zone || entry === null) return;
+    zone.entry.applyOptions({ price: entry });
+    for (const [series, value] of [
+      [zone.target, target],
+      [zone.stop, stop],
+    ] as const) {
+      series.applyOptions({ baseValue: { type: "price", price: entry } });
+      series.setData(value === null ? [] : zone.times.map((d) => ({ time: d as Time, value })));
+    }
+  }, [entry, stop, target, bars, liveFrom, lastDate, hasLive, themeTick]);
+
+  // A stock at its high fills the scale, so make room above and below to draw in.
+  useEffect(() => {
+    const c = chart.current;
+    if (!c || !drawing || entry === null) return;
+    candles.current?.applyOptions({
+      autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+        const info = original();
+        if (!info?.priceRange) return info;
+        const { minValue, maxValue } = info.priceRange;
+        return {
+          ...info,
+          priceRange: {
+            minValue: Math.min(minValue, entry * (1 - DRAW_ROOM)),
+            maxValue: Math.max(maxValue, entry * (1 + DRAW_ROOM)),
+          },
+        };
+      },
+    });
+    c.priceScale("right").applyOptions({ autoScale: true });
+    return () => {
+      if (chart.current !== c) return;
+      candles.current?.applyOptions({
+        autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => original(),
+      });
+    };
+  }, [drawing, entry]);
 
   const bar = hovered ?? bars[bars.length - 1];
   const i = bar ? bars.indexOf(bar) : -1;
@@ -286,7 +473,10 @@ export function SimChart({
   const change = bar && prev ? bar.close - prev.close : null;
 
   return (
-    <div className={`candle-chart sim-chart${pickMode ? " picking" : ""}`} data-testid="sim-chart">
+    <div
+      className={`candle-chart sim-chart${pickMode || drawing ? " picking" : ""}`}
+      data-testid="sim-chart"
+    >
       <div ref={container} className="candle-canvas" />
       {bar && (
         <div
@@ -317,6 +507,15 @@ export function SimChart({
               {((change / prev.close) * 100).toFixed(2)}%
             </b>
           )}
+        </div>
+      )}
+      {drawing && (
+        <div className="pick-hint" role="status">
+          {stop !== null && target === null
+            ? "Now click or drag above the entry for your target"
+            : target !== null && stop === null
+              ? "Now click or drag below the entry for your stop loss"
+              : "Drag from your stop loss up to your target"}
         </div>
       )}
       {pickMode && (

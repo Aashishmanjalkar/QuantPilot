@@ -1769,6 +1769,13 @@ td .strategy-cta {
   max-width: 420px;
 }
 
+.sim-draw-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
 .sim-chart.picking .candle-canvas {
   cursor: crosshair;
 }

@@ -149,14 +149,14 @@ export type OrderInput = {
 export type Result = { ok: true; sim: Sim } | { ok: false; error: string };
 
 export function placeOrder(sim: Sim, o: OrderInput): Result {
-  if (!Number.isInteger(o.qty) || o.qty < 1) {
-    return { ok: false, error: "Quantity must be a whole number of at least 1" };
-  }
   if (!(o.refPrice > 0)) return { ok: false, error: "No price for this stock on this day" };
   if (!(o.stop > 0) || o.stop >= o.refPrice) {
     return { ok: false, error: "Stop loss must be below the current price" };
   }
   if (o.target <= o.refPrice) return { ok: false, error: "Target must be above the current price" };
+  if (!Number.isInteger(o.qty) || o.qty < 1) {
+    return { ok: false, error: "Quantity must be a whole number of at least 1" };
+  }
   const needed = o.qty * o.refPrice * (1 + sim.costPct / 100);
   if (needed > available(sim) + 1e-9) {
     return { ok: false, error: "Not enough cash for this quantity" };
@@ -371,6 +371,45 @@ export function datesFor(calendar: string[], from: string, span: Span, latest: s
   if (span === "day") return later.slice(0, 1);
   const until = span === "week" ? addDays(from, 7) : addMonth(from);
   return later.filter((d) => d <= until);
+}
+
+/** Rounds to the 0.05 steps NSE prices move in. */
+export const tick = (v: number) => Math.round(v * 20) / 20;
+
+/**
+ * Levels set by a stroke drawn on the chart from price `from` to price `to`: the part
+ * below the entry is the stop loss, the part above it the target. A stroke (or a click)
+ * that stays on one side sets only that side, where it ended.
+ */
+export function drawnLevels(
+  entry: number,
+  from: number,
+  to: number,
+): { stop?: number; target?: number } {
+  const a = tick(from);
+  const b = tick(to);
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
+  if (lo > 0 && lo < entry && hi > entry) return { stop: lo, target: hi };
+  if (b > entry) return { target: b };
+  if (b > 0 && b < entry) return { stop: b };
+  return {};
+}
+
+/**
+ * Shares to buy so that a hit stop loses about `riskPct` percent of the wallet, capped by
+ * the free cash. Null without a stop below the entry.
+ */
+export function suggestedQty(
+  sim: Sim,
+  entry: number,
+  stop: number,
+  riskPct: number,
+): number | null {
+  if (!(stop > 0) || stop >= entry) return null;
+  const byRisk = Math.floor((equity(sim) * riskPct) / 100 / (entry - stop));
+  const byCash = Math.floor(available(sim) / (entry * (1 + sim.costPct / 100)));
+  return Math.max(0, Math.min(byRisk, byCash));
 }
 
 /** Weekdays after `date`, for drawing a position's zone into the not-yet-seen future. */
