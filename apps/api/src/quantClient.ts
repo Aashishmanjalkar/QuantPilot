@@ -57,6 +57,7 @@ const scanRowSchema = z.object({
   ticker: z.string(),
   date: isoDate,
   close: z.number(),
+  change_pct: z.number(),
   resistance: z.number(),
   support: z.number(),
   distance_pct: z.number(),

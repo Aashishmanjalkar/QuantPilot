@@ -45,6 +45,7 @@ def test_breakout_with_volume_is_broke_out() -> None:
     assert row.support == 9.0
     assert row.distance_pct == pytest.approx(5.0)  # 10.5 / 10 - 1
     assert row.channel_pct == pytest.approx(100 / 9)  # 10 / 9 - 1
+    assert row.change_pct == pytest.approx(100 / 9.5)  # 10.5 / 9.5 - 1 = 1 / 9.5
     assert row.volume_ratio == pytest.approx(2.0)  # 200 / 100
     assert row.date == scan_day(bars)
 

@@ -50,6 +50,7 @@ class ScanRow(_Model):
     ticker: str
     date: dt.date
     close: float
+    change_pct: float = Field(description="Close vs the previous bar's close in percent.")
     resistance: float
     support: float
     distance_pct: float = Field(description="Close vs resistance in percent; positive above.")
@@ -107,6 +108,7 @@ def classify(
     else:
         resistance = float(breakout_level(bars, lookback, "up").iloc[-1])
     close = float(bars["close"].iloc[-1])
+    prev_close = float(bars["close"].iloc[-2])
     avg_volume = float(bars["volume"].iloc[-VOLUME_WINDOW - 1 : -1].mean())
     volume = float(bars["volume"].iloc[-1])
     volume_ratio = volume / avg_volume if avg_volume > 0 else None
@@ -115,6 +117,7 @@ def classify(
         ticker=ticker,
         date=scan_date,
         close=close,
+        change_pct=(close / prev_close - 1) * 100,
         resistance=resistance,
         support=support,
         distance_pct=(close / resistance - 1) * 100,
