@@ -140,6 +140,8 @@ const scanRowSchema = z.object({
   ticker: z.string(),
   date: z.string(),
   close: z.number(),
+  /** Close vs the previous trading day's close, percent. */
+  change_pct: z.number(),
   resistance: z.number(),
   support: z.number(),
   distance_pct: z.number(),

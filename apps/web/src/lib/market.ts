@@ -21,6 +21,11 @@ export function shortSymbol(symbol: string): string {
   return KNOWN[symbol]?.short ?? symbol.replace(/^\^/, "").replace(/\..*$/, "");
 }
 
+/** Exchange chip for Indian listings: "NSE" for TCS.NS, "BSE" for TCS.BO, else null. */
+export function exchangeOf(symbol: string): string | null {
+  return symbol.endsWith(".NS") ? "NSE" : symbol.endsWith(".BO") ? "BSE" : null;
+}
+
 export type MarketSummary = {
   last: number;
   /** Date of the last bar (YYYY-MM-DD). */

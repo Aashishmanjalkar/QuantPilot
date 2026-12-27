@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MarketBar } from "./api";
-import { formatChangePct, shortSymbol, summarize } from "./market";
+import { exchangeOf, formatChangePct, shortSymbol, summarize } from "./market";
 
 const bar = (date: string, low: number, high: number, close: number): MarketBar => ({
   date,
@@ -48,6 +48,17 @@ describe("shortSymbol", () => {
     ["AAPL", "AAPL"],
   ])("%s → %s", (symbol, short) => {
     expect(shortSymbol(symbol)).toBe(short);
+  });
+});
+
+describe("exchangeOf", () => {
+  it.each([
+    ["TCS.NS", "NSE"],
+    ["TCS.BO", "BSE"],
+    ["AAPL", null],
+    ["^NSEI", null],
+  ])("%s → %s", (symbol, exchange) => {
+    expect(exchangeOf(symbol)).toBe(exchange);
   });
 });
 

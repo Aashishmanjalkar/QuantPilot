@@ -1,9 +1,31 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Icon } from "./Icon";
+import { MainNav } from "./MainNav";
 import { SymbolSearch } from "./SymbolSearch";
 import { ThemeToggle } from "./ThemeToggle";
 import "./globals.css";
+
+// Latin subsets of the variable fonts, kept in the repo so builds need no font server.
+const headline = localFont({
+  src: "./fonts/mulish.woff2",
+  weight: "600 700",
+  variable: "--font-mulish",
+});
+const body = localFont({
+  src: "./fonts/radio-canada-big.woff2",
+  weight: "400 600",
+  variable: "--font-radio-canada",
+});
+const mono = localFont({
+  src: "./fonts/red-hat-mono.woff2",
+  weight: "500 600",
+  variable: "--font-red-hat-mono",
+  // The ₹ sign comes from a fallback font; a size-adjusted one would draw it too large.
+  adjustFontFallback: false,
+});
 
 export const metadata: Metadata = {
   title: "QuantPilot",
@@ -16,7 +38,11 @@ const themeScript = `(function(){try{document.documentElement.dataset.theme=loca
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${headline.variable} ${body.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
@@ -25,26 +51,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <div className="container topbar-inner">
             <Link href="/" className="brand">
               <span className="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16">
-                  <polyline
-                    points="3,16 9,10 13,14 21,6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.25"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <Icon name="trend" size={18} />
               </span>
               QuantPilot
             </Link>
             <SymbolSearch />
-            <nav className="topbar-nav" aria-label="Main">
-              <Link href="/">Markets</Link>
-              <Link href="/strategies">Strategies</Link>
-              <Link href="/scanner">Scanner</Link>
-              <Link href="/simulator">Simulator</Link>
-            </nav>
+            <MainNav />
             <ThemeToggle />
           </div>
         </header>

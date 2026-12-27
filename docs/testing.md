@@ -63,6 +63,7 @@ Current IDs (milestone 1):
 | QP-E2E-010 | Simulator: an order fills at the next open, a touched stop books a loss, the wallet and calendar show it | same |
 | QP-E2E-011 | Simulator: no levels until the user draws them; a stroke sets stop and target, and a line can be dragged | same |
 | QP-E2E-012 | Scanner backtest: opens a stock's chart with wallet and order ticket, no scan card; daily, weekly, monthly candles; its wallet is separate from the simulator's | same |
+| QP-E2E-013 | Scanner: breakouts then near setups in one table (stubbed scan), chart link; phone search button; theme choice survives a reload | same |
 | QP-REG-001 | Leaving a results page (New backtest, logo) does not crash: chart series cleanup after the chart is removed | same |
 
 Retired IDs: none.

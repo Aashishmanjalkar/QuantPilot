@@ -39,6 +39,8 @@ import {
   type Span,
   type Trade,
 } from "@/lib/simulator";
+import { exchangeOf } from "@/lib/market";
+import { Icon } from "../Icon";
 import { TickerSearch } from "../TickerSearch";
 import { SimChart, type DraftLevels, type PickMode } from "./SimChart";
 import { CALENDAR_SYMBOL, LOOKBACK_DAYS, latestDay, shiftDays, useBars, useSim } from "./useSim";
@@ -48,10 +50,10 @@ const STALE_DAYS = 10;
 /** Default position size: lose at most this share of the wallet if the stop is hit. */
 const RISK_PCT = 1;
 
-const INTERVALS: { value: Interval; label: string; lookbackDays: number }[] = [
-  { value: "D", label: "Daily", lookbackDays: LOOKBACK_DAYS },
-  { value: "W", label: "Weekly", lookbackDays: 365 * 5 },
-  { value: "M", label: "Monthly", lookbackDays: 365 * 10 },
+const INTERVALS: { value: Interval; label: string; short: string; lookbackDays: number }[] = [
+  { value: "D", label: "Daily", short: "1D", lookbackDays: LOOKBACK_DAYS },
+  { value: "W", label: "Weekly", short: "1W", lookbackDays: 365 * 5 },
+  { value: "M", label: "Monthly", short: "1M", lookbackDays: 365 * 10 },
 ];
 
 const short = (ticker: string) => ticker.replace(/\.NS$/, "");
@@ -451,14 +453,11 @@ export function Simulator({
           <button
             key={span}
             type="button"
-            className="btn-primary sim-go-btn"
+            className="btn-secondary sim-go-btn"
             disabled={busy || atEnd}
             onClick={() => void go(span)}
           >
             +1 {span[0]!.toUpperCase() + span.slice(1)}
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
           </button>
         ))}
       </div>
@@ -469,6 +468,7 @@ export function Simulator({
           </Link>
         )}
         <button type="button" className="seg-btn" onClick={reset}>
+          <Icon name="restart" size={14} />
           Reset
         </button>
       </div>
@@ -522,10 +522,8 @@ export function Simulator({
 
       <div className="sim-workspace">
         <section className="card sim-chart-card" ref={chartRef}>
-          <div className="card-head">
-            {focus ? (
-              <h2>{short(focus)}</h2>
-            ) : (
+          <div className="card-head sim-toolbar">
+            {!focus && (
               <div className="sim-pick">
                 <TickerSearch
                   inputId="sim-ticker"
@@ -541,10 +539,61 @@ export function Simulator({
               </div>
             )}
             {selected && (
-              <span className="muted-sm">
-                {!focus && <>{short(selected.ticker)} · </>}
-                {refPrice !== null && <>last close {inr(refPrice)}</>}
+              <div className="sim-stock">
+                <h2>{short(selected.ticker)}</h2>
+                {exchangeOf(selected.ticker) && (
+                  <span className="tag">{exchangeOf(selected.ticker)}</span>
+                )}
+              </div>
+            )}
+            {showChart && (
+              <div className="seg" role="group" aria-label="Candle interval">
+                {INTERVALS.map((i) => (
+                  <button
+                    key={i.value}
+                    type="button"
+                    aria-pressed={interval === i.value}
+                    onClick={() => setChartInterval(i.value)}
+                  >
+                    <span className="wide">{i.label}</span>
+                    <span className="narrow">{i.short}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {selected && refPrice !== null && (
+              <span className="sim-last muted-sm num">
+                <span className="wide">last close</span>
+                <span className="narrow">Close</span> <b>{inr(refPrice)}</b>
               </span>
+            )}
+            {showChart && !active && (
+              <div className="sim-draw-tools" role="group" aria-label="Profit and loss zones">
+                <button
+                  type="button"
+                  className="seg-btn"
+                  aria-pressed={drawing}
+                  onClick={toggleDrawing}
+                >
+                  <Icon name="candles" size={14} />
+                  <span className="wide">Draw profit &amp; loss</span>
+                  <span className="narrow">P&amp;L</span>
+                </button>
+                <button type="button" className="seg-btn" onClick={suggestLevels}>
+                  <Icon name="sparkle" size={14} />
+                  <span className="wide">Suggest levels</span>
+                  <span className="narrow">Levels</span>
+                </button>
+                {hasLevels && (
+                  <button
+                    type="button"
+                    className="seg-btn"
+                    onClick={() => setTicket((t) => ({ ...t, stop: "", target: "" }))}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
             )}
           </div>
           {!selected && (
@@ -567,44 +616,6 @@ export function Simulator({
           )}
           {showChart && (
             <>
-              <div className="sim-draw-bar">
-                <div className="seg" role="group" aria-label="Candle interval">
-                  {INTERVALS.map((i) => (
-                    <button
-                      key={i.value}
-                      type="button"
-                      aria-pressed={interval === i.value}
-                      onClick={() => setChartInterval(i.value)}
-                    >
-                      {i.label}
-                    </button>
-                  ))}
-                </div>
-                {!active && (
-                  <div className="sim-draw-tools" role="group" aria-label="Profit and loss zones">
-                    <button
-                      type="button"
-                      className="seg-btn"
-                      aria-pressed={drawing}
-                      onClick={toggleDrawing}
-                    >
-                      Draw profit &amp; loss
-                    </button>
-                    <button type="button" className="seg-btn" onClick={suggestLevels}>
-                      Suggest levels
-                    </button>
-                    {hasLevels && (
-                      <button
-                        type="button"
-                        className="seg-btn"
-                        onClick={() => setTicket((t) => ({ ...t, stop: "", target: "" }))}
-                      >
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
               <SimChart
                 ticker={selected.ticker}
                 bars={selBars}
@@ -712,6 +723,7 @@ function OrderTicket({
               type="number"
               step="1"
               min="1"
+              placeholder="0"
               value={active ? String(active.qty) : qtyText}
               disabled={!!active}
               onChange={set("qty")}
@@ -1089,7 +1101,7 @@ function Positions({
                 const pnl = tradePnl(t);
                 return (
                   <tr key={t.id}>
-                    <td className="left">{short(t.ticker)}</td>
+                    <td className="left stock-name">{short(t.ticker)}</td>
                     <td className="left muted-cell">
                       {t.status === "pending"
                         ? "Buys at next open"

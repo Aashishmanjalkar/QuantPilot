@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { isScanUniverse } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { BacktestView } from "./BacktestView";
+import { Icon } from "../../Icon";
 
 type Param = string | string[] | undefined;
 const text = (v: Param) => (typeof v === "string" ? v.trim() : "");
@@ -32,9 +33,7 @@ export default async function ScannerBacktestPage({
   return (
     <>
       <Link href={`/scanner?${back}`} className="back">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <path d="M19 12H5M11 6l-6 6 6 6" />
-        </svg>
+        <Icon name="back" size={14} />
         Scanner
       </Link>
       <header className="backtest-head">

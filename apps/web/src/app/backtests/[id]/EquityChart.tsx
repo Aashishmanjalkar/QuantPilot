@@ -18,7 +18,7 @@ type Points = BacktestResult["equity_curve"];
 type Trades = BacktestResult["trades"];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const AXIS_TICK = { fill: "var(--muted)", fontSize: 12, fontFamily: "var(--font-mono)" };
+const AXIS_TICK = { fill: "var(--axis)", fontSize: 12, fontFamily: "var(--font-mono)" };
 
 /**
  * Ticks on the first bar of each calendar period, so labels read as dates people use.
@@ -103,9 +103,9 @@ export function EquityChart({
             contentStyle={{
               background: "var(--surface)",
               border: "1px solid var(--border-strong)",
-              borderRadius: 12,
+              borderRadius: 4,
               boxShadow: "var(--shadow-md)",
-              fontSize: 13,
+              fontSize: 12,
               fontFamily: "var(--font-mono)",
               padding: "8px 12px",
             }}

@@ -38,10 +38,10 @@ function palette() {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {
-    text: v("--secondary"),
+    text: v("--axis"),
     muted: v("--muted"),
     grid: v("--grid"),
-    border: v("--border-strong"),
+    border: v("--border"),
     up: v("--candle-up"),
     down: v("--candle-down"),
     upVolume: v("--candle-up-volume"),
@@ -182,7 +182,7 @@ export function SimChart({
           background: { type: ColorType.Solid, color: "transparent" },
           textColor: p.text,
           fontFamily: getComputedStyle(el).fontFamily,
-          fontSize: 12,
+          fontSize: 11,
         },
         grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },
         rightPriceScale: { borderColor: p.border },
@@ -501,14 +501,10 @@ export function SimChart({
   const change = bar && prev ? bar.close - prev.close : null;
 
   return (
-    <div
-      className={`candle-chart sim-chart${pickMode || drawing ? " picking" : ""}`}
-      data-testid="sim-chart"
-    >
-      <div ref={container} className="candle-canvas" />
+    <div className={`sim-chart${pickMode || drawing ? " picking" : ""}`} data-testid="sim-chart">
       {bar && (
         <div
-          className={`ohlc num ${change === null ? "" : change >= 0 ? "up" : "down"}`}
+          className={`ohlc ohlc-strip num ${change === null ? "" : change >= 0 ? "up" : "down"}`}
           aria-live="off"
         >
           <span className="ohlc-name">
@@ -526,31 +522,34 @@ export function SimChart({
           <span>
             C<b>{price(bar.close)}</b>
           </span>
-          <span>
+          <span className="ohlc-vol">
             Vol<b>{bar.volume.toLocaleString("en-IN")}</b>
           </span>
           {change !== null && prev && (
-            <b>
+            <span className={`pill ${change >= 0 ? "pos" : "neg"}`}>
               {change >= 0 ? "+" : ""}
               {((change / prev.close) * 100).toFixed(2)}%
-            </b>
+            </span>
           )}
         </div>
       )}
-      {drawing && (
-        <div className="pick-hint" role="status">
-          {stop !== null && target === null
-            ? "Now click or drag above the entry for your target"
-            : target !== null && stop === null
-              ? "Now click or drag below the entry for your stop loss"
-              : "Drag from your stop loss up to your target"}
-        </div>
-      )}
-      {pickMode && (
-        <div className="pick-hint" role="status">
-          Click the chart at your {pickMode === "stop" ? "stop loss" : "target"} price
-        </div>
-      )}
+      <div className="candle-chart">
+        <div ref={container} className="candle-canvas" />
+        {drawing && (
+          <div className="pick-hint" role="status">
+            {stop !== null && target === null
+              ? "Now click or drag above the entry for your target"
+              : target !== null && stop === null
+                ? "Now click or drag below the entry for your stop loss"
+                : "Drag from your stop loss up to your target"}
+          </div>
+        )}
+        {pickMode && (
+          <div className="pick-hint" role="status">
+            Click the chart at your {pickMode === "stop" ? "stop loss" : "target"} price
+          </div>
+        )}
+      </div>
     </div>
   );
 }

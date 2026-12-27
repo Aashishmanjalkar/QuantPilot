@@ -1,4 +1,5 @@
 import { isScanUniverse } from "@/lib/api";
+import { Icon } from "../Icon";
 import { ScannerView } from "./ScannerView";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -14,11 +15,16 @@ export default async function ScannerPage({
   return (
     <>
       <header className="page-head">
-        <h1>Breakout scanner</h1>
+        <div className="page-title">
+          <h1>Breakout scanner</h1>
+          <span className="tag">
+            <Icon name="history" size={13} />
+            Point-in-time replay
+          </span>
+        </div>
         <p className="lede">
-          Go back to any trading day and see which Nifty 200 or Nifty 500 stocks were breaking out
-          of their range, or sitting just below resistance, using only the prices known that day.
-          Pick one to open its chart as of that day and trade it forward with a virtual wallet.
+          Scan Nifty 200 or Nifty 500 stocks as of any past trading day using only prices known that
+          day, then open a chart to trade forward.
         </p>
       </header>
       <ScannerView initialAsOf={initialAsOf} initialUniverse={initialUniverse} />

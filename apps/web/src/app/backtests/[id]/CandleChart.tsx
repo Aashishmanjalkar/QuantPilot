@@ -59,10 +59,10 @@ function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {
-    text: v("--secondary"),
+    text: v("--axis"),
     muted: v("--muted"),
     grid: v("--grid"),
-    border: v("--border-strong"),
+    border: v("--border"),
     up: v("--candle-up"),
     down: v("--candle-down"),
     upVolume: v("--candle-up-volume"),
@@ -159,7 +159,7 @@ export function CandleChart({
           background: { type: ColorType.Solid, color: "transparent" },
           textColor: p.text,
           fontFamily: getComputedStyle(el).fontFamily,
-          fontSize: 12,
+          fontSize: 11,
           panes: { separatorColor: p.border, separatorHoverColor: p.grid },
         },
         grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },

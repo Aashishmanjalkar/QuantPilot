@@ -21,7 +21,7 @@ function readPalette(tone: Tone) {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {
-    text: v("--muted"),
+    text: v("--axis"),
     grid: v("--grid"),
     border: v("--border"),
     crosshair: v("--muted"),
@@ -108,7 +108,7 @@ export function PriceChart({ bars, tone }: { bars: MarketBar[]; tone: Tone }) {
           background: { type: ColorType.Solid, color: "transparent" },
           textColor: p.text,
           fontFamily: getComputedStyle(el).fontFamily,
-          fontSize: 12,
+          fontSize: 11,
           attributionLogo: false,
         },
         grid: { vertLines: { visible: false }, horzLines: { color: p.grid } },
