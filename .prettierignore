@@ -2,6 +2,8 @@ node_modules
 .pnpm-store
 dist
 .next
+.open-next
+.wrangler
 coverage
 playwright-report
 test-results
@@ -9,6 +11,5 @@ services
 pnpm-lock.yaml
 packages/shared/src/generated
 packages/shared/schema
-apps/api/prisma/migrations
 docs
 CLAUDE.md

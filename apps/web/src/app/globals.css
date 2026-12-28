@@ -391,6 +391,18 @@ button {
   color: var(--muted);
 }
 
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-8);
+}
+
+.footer p {
+  max-width: 80ch;
+  margin: 0;
+}
+
 h1 {
   margin: 0;
   font-family: var(--font-head);
@@ -828,7 +840,32 @@ input::placeholder {
   color: var(--muted);
 }
 
+.scan-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: 48px;
+  text-align: center;
+}
+
+.scan-loader p {
+  max-width: 52ch;
+  margin: var(--space-2) 0 0;
+  color: var(--secondary);
+}
+
+.scan-loader-ring {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--border-light);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: combo-spin 900ms linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .scan-loader-ring,
   .combo-spinner {
     animation-duration: 2s;
   }
@@ -1731,6 +1768,60 @@ td.scan-status:not(.pos) {
   }
 }
 
+.news-card {
+  margin-top: var(--space-4);
+}
+
+.news-list {
+  margin: calc(-1 * var(--space-4)) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card > .news-list:last-child {
+  margin-bottom: calc(-1 * var(--space-4));
+}
+
+.news-list li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+}
+
+.news-list li + li {
+  border-top: 1px solid var(--border-light);
+}
+
+.news-list a {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.news-list a:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.news-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-6) 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.news-state p {
+  margin: 0;
+}
+
 .quote-head {
   display: flex;
   align-items: center;
@@ -2056,6 +2147,10 @@ td.scan-status:not(.pos) {
   align-items: start;
 }
 
+.sim-main {
+  min-width: 0;
+}
+
 .sim-chart-card {
   padding: 0;
   scroll-margin-top: calc(var(--topbar) + 96px);
@@ -2152,8 +2247,26 @@ td.scan-status:not(.pos) {
   color: var(--secondary);
 }
 
-/* The side column is tall, so the chart can be too. */
+/* The chart takes the height the side column leaves it, so that the positions card
+   under it ends level with the order ticket. */
+.sim-workspace:has(.sim-side) {
+  align-items: stretch;
+}
+
+.sim-workspace:has(.sim-side) .sim-main,
+.sim-workspace:has(.sim-side) .sim-chart-card,
+.sim-workspace:has(.sim-side) .sim-chart {
+  display: flex;
+  flex-direction: column;
+}
+
+.sim-workspace:has(.sim-side) .sim-chart-card,
+.sim-workspace:has(.sim-side) .sim-chart {
+  flex: 1 0 auto;
+}
+
 .sim-workspace:has(.sim-side) .candle-chart {
+  flex: 1 0 auto;
   height: 560px;
 }
 
@@ -2543,4 +2656,113 @@ button.cal-cell {
     font-size: 16px;
     line-height: 22px;
   }
+}
+
+/* Accounts */
+
+.account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 100ms var(--ease);
+}
+
+.account-link:hover {
+  background: var(--raised);
+}
+
+.account-link.active {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.account-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  font-size: 13px;
+}
+
+.auth-page {
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.auth-card form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.auth-card .error {
+  margin: 0;
+}
+
+.auth-google {
+  width: 100%;
+  margin-top: var(--space-4);
+  gap: var(--space-2);
+}
+
+.auth-or {
+  margin: var(--space-4) 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.auth-field-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--negative);
+}
+
+.auth-switch {
+  margin: var(--space-4) 0 0;
+  font-size: 13px;
+  color: var(--secondary);
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.profile-head > div {
+  min-width: 0;
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+
+.profile-head p {
+  margin: 0;
 }

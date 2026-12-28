@@ -1,0 +1,519 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Backtest JSWENERGY — QuantPilot</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bullish': '#089981',
+        'on-bullish': '#212121',
+        'bullish-container': '#E6F5F2',
+        'on-bullish-container': '#055B4D',
+        'bearish': '#F23645',
+        'on-bearish': '#191919',
+        'bearish-container': '#FDEBED',
+        'on-bearish-container': '#9E1622',
+        'light-primary': '#0049DB',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2962FF',
+        'light-on-primary-container': '#F7F5FF',
+        'light-secondary': '#475AA0',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#9FB3FF',
+        'light-on-secondary-container': '#2F4387',
+        'light-tertiary': '#9E3500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#C74500',
+        'light-on-tertiary-container': '#FFF4F1',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#191B24',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#D9D9E6',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F2FF',
+        'light-surface-container': '#EDEDFA',
+        'light-surface-container-high': '#E7E7F4',
+        'light-surface-container-highest': '#E1E1EE',
+        'light-on-surface': '#191B24',
+        'light-surface-variant': '#DFE1F5',
+        'light-on-surface-variant': '#434656',
+        'light-outline': '#737687',
+        'light-outline-variant': '#C3C5D8',
+        'light-inverse-surface': '#2E303A',
+        'light-inverse-on-surface': '#F0F0FD',
+        'light-inverse-primary': '#B6C4FF',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#B6C4FF',
+        'dark-on-primary': '#002780',
+        'dark-primary-container': '#2962FF',
+        'dark-on-primary-container': '#F7F5FF',
+        'dark-secondary': '#B6C4FF',
+        'dark-on-secondary': '#142B6F',
+        'dark-secondary-container': '#2E4287',
+        'dark-on-secondary-container': '#9EB2FE',
+        'dark-tertiary': '#FFB59A',
+        'dark-on-tertiary': '#5B1B00',
+        'dark-tertiary-container': '#C74500',
+        'dark-on-tertiary-container': '#FFF4F1',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131C',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131C',
+        'dark-surface-dim': '#11131C',
+        'dark-surface-bright': '#373943',
+        'dark-surface-container-lowest': '#0C0E16',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#282933',
+        'dark-surface-container-highest': '#32343E',
+        'dark-on-surface': '#E1E1EE',
+        'dark-surface-variant': '#434656',
+        'dark-on-surface-variant': '#C3C5D8',
+        'dark-outline': '#8D90A2',
+        'dark-outline-variant': '#434656',
+        'dark-inverse-surface': '#E1E1EE',
+        'dark-inverse-on-surface': '#2E303A',
+        'dark-inverse-primary': '#004EE8',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'xs': '2px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.15px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .font-headline { font-family: "Mulish", sans-serif !important; }
+    .font-title, .font-body, .font-label { font-family: "Radio Canada Big", sans-serif !important; }
+    .font-mono { font-family: "Red Hat Mono", monospace !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface text-light-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Shared App Shell Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-page-margin h-14 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-xl">
+          <!-- Brand -->
+          <a href="../breakout-scanner/BreakoutScanner-font-grotesk.html" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-sm bg-light-primary-container text-light-on-primary-container">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">trending_up</span>
+            </span>
+            <span class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">QuantPilot</span>
+          </a>
+
+          <!-- Global Stock Search -->
+          <label data-component-id="input-field-search" data-component-type="input-field" data-component-variant="search" class="relative flex items-center w-72">
+            <span class="sr-only font-label text-label-md" data-design-text-token="label-md">Search stocks</span>
+            <span class="material-symbols-outlined text-body-md text-light-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search stocks, e.g. Reliance" class="w-full h-8 pl-9 pr-gutter-md rounded-sm border border-light-outline-variant bg-light-surface-container-low font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+          </label>
+        </div>
+
+        <!-- Primary Navigation & Theme Toggle -->
+        <div class="flex items-center gap-gutter-xl">
+          <nav aria-label="Primary" class="flex items-center gap-gutter-lg h-14">
+            <a href="#" class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Markets</span>
+            </a>
+            <a href="#" class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Strategies</span>
+            </a>
+            <a href="../breakout-scanner/BreakoutScanner-font-grotesk.html" class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Scanner</span>
+            </a>
+            <a href="#" aria-current="page" class="h-full inline-flex items-center border-b-2 border-light-primary font-label text-label-lg text-light-primary">
+              <span data-design-text-token="label-lg">Simulator</span>
+            </a>
+          </nav>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle theme" class="inline-flex items-center justify-center w-8 h-8 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">light_mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Terminal Workspace -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+      <!-- Breadcrumb & Title Header -->
+      <section class="flex flex-col gap-gutter-xs">
+        <div>
+          <a href="../breakout-scanner/BreakoutScanner-font-grotesk.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-md">Scanner</span>
+          </a>
+        </div>
+        <div class="flex flex-wrap items-baseline justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">Backtest JSWENERGY</h1>
+            <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">Starts on Tue, 1 Jun 2021. Take a position, then step forward to see how it plays out, or <a href="#" class="text-light-primary underline underline-offset-2 hover:text-light-primary-container">run the breakout strategy on it</a>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12-Column TradingView-Style Terminal Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        <!-- Left 9 Columns: Chart Workspace -->
+        <section aria-label="Price chart" class="lg:col-span-9 bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+          <!-- Chart Top Toolbar -->
+          <div class="px-gutter-lg py-gutter-sm border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-lg">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">JSWENERGY</span>
+                <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">NSE</span>
+              </div>
+
+              <!-- Segmented Timeframe Tabs -->
+              <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+                <div role="tablist" aria-label="Chart timeframe" class="inline-flex items-center p-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant gap-gutter-xs">
+                  <button role="tab" id="tab-daily" aria-selected="true" aria-controls="panel-chart" tabindex="0" class="px-gutter-sm py-0.5 rounded-xs bg-light-surface-container-lowest text-light-primary font-label text-label-md border border-light-outline-variant">
+                    <span data-design-text-token="label-md">Daily</span>
+                  </button>
+                  <button role="tab" id="tab-weekly" aria-selected="false" aria-controls="panel-chart" tabindex="-1" class="px-gutter-sm py-0.5 rounded-xs text-light-on-surface-variant font-label text-label-md hover:text-light-on-surface">
+                    <span data-design-text-token="label-md">Weekly</span>
+                  </button>
+                  <button role="tab" id="tab-monthly" aria-selected="false" aria-controls="panel-chart" tabindex="-1" class="px-gutter-sm py-0.5 rounded-xs text-light-on-surface-variant font-label text-label-md hover:text-light-on-surface">
+                    <span data-design-text-token="label-md">Monthly</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Chart Tools & Last Close -->
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums mr-gutter-sm" data-design-text-token="mono-sm">last close <span class="text-light-on-surface">₹121.79</span></span>
+
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-sm text-light-on-surface-variant" aria-hidden="true">candlestick_chart</span>
+                <span data-design-text-token="label-md">Draw profit &amp; loss</span>
+              </button>
+
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-sm text-light-on-surface-variant" aria-hidden="true">auto_awesome</span>
+                <span data-design-text-token="label-md">Suggest levels</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- OHLCV Legend Strip -->
+          <div class="px-gutter-lg py-gutter-xs border-b border-light-outline-variant bg-light-surface-container-lowest flex flex-wrap items-center gap-gutter-md font-mono text-mono-sm tabular-nums">
+            <span class="text-light-on-surface" data-design-text-token="mono-sm">JSWENERGY · 2021-06-01</span>
+            <span class="text-light-on-surface-variant" data-design-text-token="mono-sm">O <span class="text-on-bullish-container">114.06</span></span>
+            <span class="text-light-on-surface-variant" data-design-text-token="mono-sm">H <span class="text-on-bullish-container">123.44</span></span>
+            <span class="text-light-on-surface-variant" data-design-text-token="mono-sm">L <span class="text-on-bullish-container">113.58</span></span>
+            <span class="text-light-on-surface-variant" data-design-text-token="mono-sm">C <span class="text-on-bullish-container">121.79</span></span>
+            <span class="text-light-on-surface-variant" data-design-text-token="mono-sm">Vol <span class="text-on-bullish-container">3,17,06,605</span></span>
+            <span class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container" data-design-text-token="mono-sm">+7.01%</span>
+          </div>
+
+          <!-- Crisp Candlestick & Volume SVG Canvas -->
+          <div id="panel-chart" role="tabpanel" aria-labelledby="tab-daily" class="w-full bg-light-surface-container-lowest p-gutter-sm">
+            <svg id="candlestick-svg" viewBox="0 0 880 460" class="w-full h-auto block" role="img" aria-label="JSWENERGY Daily Candlestick Chart ending 1 June 2021 at 121.79">
+            </svg>
+          </div>
+        </section>
+
+        <!-- Right 3 Columns: Simulation & Order Sidebar -->
+        <aside class="lg:col-span-3 flex flex-col gap-gutter-lg">
+          <!-- Card 1: Simulated Day & Virtual Wallet -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-sm">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Simulated day</span>
+              <h2 id="sim-date-display" class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">Tue, 1 Jun 2021</h2>
+            </header>
+
+            <div class="grid grid-cols-2 gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Wallet value</span>
+                <span id="wallet-val" class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹1,00,000.00</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Today</span>
+                <span id="today-pnl" class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹0.00</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Total</span>
+                <span class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹0.00 <span class="font-mono text-mono-sm text-light-on-surface-variant">0.00%</span></span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Free cash</span>
+                <span id="free-cash" class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹1,00,000.00</span>
+              </div>
+            </div>
+
+            <!-- Step Forward Controls -->
+            <div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs">
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" data-step="1" class="step-btn inline-flex items-center justify-center px-gutter-sm py-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md">+1 Day</span>
+              </button>
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" data-step="5" class="step-btn inline-flex items-center justify-center px-gutter-sm py-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md">+1 Week</span>
+              </button>
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" data-step="21" class="step-btn inline-flex items-center justify-center px-gutter-sm py-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md">+1 Month</span>
+              </button>
+            </div>
+
+            <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" id="reset-sim-btn" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm border border-light-outline-variant text-light-on-surface-variant font-label text-label-md hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-body-sm" aria-hidden="true">restart_alt</span>
+              <span data-design-text-token="label-md">Reset</span>
+            </button>
+          </article>
+
+          <!-- Card 2: Order Execution Ticket -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="border-b border-light-outline-variant pb-gutter-sm">
+              <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Buy at the next open</h2>
+            </header>
+
+            <div class="flex flex-col gap-gutter-md">
+              <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Quantity</span>
+                <div class="relative flex items-center">
+                  <input id="qty-input" type="number" placeholder="0" min="1" class="w-full h-9 px-gutter-md pr-16 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-md text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                  <span class="absolute right-3 font-body text-body-sm text-light-on-surface-variant pointer-events-none" data-design-text-token="body-sm">shares</span>
+                </div>
+              </label>
+
+              <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">Set a stop loss to size this at 1% risk, or type a quantity.</p>
+
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+                <span class="inline-flex items-center gap-gutter-sm font-label text-label-md text-light-on-surface">
+                  <span class="w-3 h-3 rounded-xs bg-bearish inline-block" aria-hidden="true"></span>
+                  <span data-design-text-token="label-md">Stop loss</span>
+                </span>
+                <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Pick on chart</span>
+                </button>
+              </div>
+            </div>
+
+            <footer class="pt-gutter-sm border-t border-light-outline-variant">
+              <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-lg">Place buy order</span>
+              </button>
+            </footer>
+          </article>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var svg = document.getElementById('candlestick-svg');
+      var NS = 'http://www.w3.org/2000/svg';
+
+      var candles = [
+        [67.2, 69.0, 66.1, 68.5], [68.5, 70.1, 67.8, 69.2], [69.2, 69.8, 67.5, 68.0], [68.0, 68.9, 66.8, 67.3],
+        [67.3, 68.4, 66.4, 67.9], [67.9, 71.2, 67.5, 70.6], [70.6, 72.0, 69.8, 70.1], [70.1, 71.5, 69.2, 71.0],
+        [71.0, 72.8, 70.4, 72.1], [72.1, 73.5, 71.0, 71.8], [71.8, 74.9, 71.2, 74.2], [74.2, 76.1, 73.0, 73.4],
+        [73.4, 74.8, 72.1, 72.9], [72.9, 73.8, 71.5, 72.0], [72.0, 73.2, 70.8, 71.4], [71.4, 72.6, 70.2, 70.8],
+        [70.8, 72.0, 69.9, 71.6], [71.6, 73.5, 71.1, 73.0], [73.0, 74.4, 72.2, 72.8], [72.8, 74.0, 71.8, 72.4],
+        [72.4, 78.6, 72.1, 78.2], [78.2, 85.4, 77.8, 84.1], [84.1, 88.2, 81.9, 82.6], [82.6, 85.0, 81.2, 83.4],
+        [83.4, 86.2, 82.0, 85.1], [85.1, 87.0, 83.6, 84.2], [84.2, 85.8, 82.4, 83.1], [83.1, 84.5, 81.0, 82.3],
+        [82.3, 84.9, 81.8, 84.4], [84.4, 86.8, 83.9, 86.2], [86.2, 88.0, 85.1, 85.5], [85.5, 86.9, 84.0, 84.8],
+        [84.8, 89.2, 84.5, 88.7], [88.7, 94.6, 88.1, 93.8], [93.8, 96.4, 91.2, 92.4], [92.4, 95.8, 91.8, 94.9],
+        [94.9, 98.5, 94.1, 97.6], [97.6, 100.2, 96.0, 96.8], [96.8, 102.4, 96.4, 101.6], [101.6, 105.0, 100.2, 103.8],
+        [103.8, 108.5, 103.0, 107.4], [107.4, 112.0, 106.8, 111.2], [111.2, 115.6, 110.4, 114.8], [114.8, 116.5, 112.9, 113.6],
+        [113.6, 117.4, 113.0, 116.8], [116.8, 120.2, 114.6, 115.2], [115.2, 117.0, 111.4, 112.1], [112.1, 114.2, 108.8, 109.9],
+        [109.9, 113.0, 109.2, 112.4], [112.4, 114.8, 111.0, 113.6], [113.6, 115.2, 111.8, 112.4], [112.4, 114.5, 111.2, 113.8],
+        [114.06, 123.44, 113.58, 121.79]
+      ];
+
+      var width = 880;
+      var height = 460;
+      var padLeft = 16;
+      var padRight = 68;
+      var padTop = 20;
+      var padBottom = 34;
+      var plotW = width - padLeft - padRight;
+      var plotH = height - padTop - padBottom;
+      var minP = 64;
+      var maxP = 132;
+
+      function yPos(p) {
+        return padTop + ((maxP - p) / (maxP - minP)) * plotH;
+      }
+
+      function el(tag, attrs, text) {
+        var node = document.createElementNS(NS, tag);
+        Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      [130, 125, 120, 115, 110, 105, 100, 95, 90, 85, 80, 75, 70, 65].forEach(function (price) {
+        var y = yPos(price);
+        svg.appendChild(el('line', {
+          x1: padLeft, y1: y, x2: width - padRight, y2: y,
+          stroke: '#EDEDFA', 'stroke-width': '1'
+        }));
+        svg.appendChild(el('text', {
+          x: width - padRight + 8, y: y + 4,
+          fill: '#737687', 'font-family': 'Red Hat Mono, monospace', 'font-size': '11'
+        }, price.toFixed(2)));
+      });
+
+      var dateMarks = [
+        { idx: 6, label: 'Mar 2021' },
+        { idx: 20, label: 'Apr 2021' },
+        { idx: 36, label: 'May 2021' },
+        { idx: 52, label: '1 Jun 2021' }
+      ];
+      var stepX = plotW / candles.length;
+      dateMarks.forEach(function (m) {
+        var x = padLeft + m.idx * stepX + stepX / 2;
+        svg.appendChild(el('line', {
+          x1: x, y1: padTop, x2: x, y2: height - padBottom,
+          stroke: '#F3F2FF', 'stroke-width': '1'
+        }));
+        svg.appendChild(el('text', {
+          x: x, y: height - 10, 'text-anchor': 'middle',
+          fill: '#737687', 'font-family': 'Red Hat Mono, monospace', 'font-size': '11'
+        }, m.label));
+      });
+
+      var closeY = yPos(121.79);
+      svg.appendChild(el('line', {
+        x1: padLeft, y1: closeY, x2: width - padRight, y2: closeY,
+        stroke: '#089981', 'stroke-width': '1', 'stroke-dasharray': '3 3'
+      }));
+
+      var candleW = Math.max(4, stepX * 0.58);
+      candles.forEach(function (c, i) {
+        var o = c[0], h = c[1], l = c[2], cl = c[3];
+        var isUp = cl >= o;
+        var color = isUp ? '#089981' : '#F23645';
+        var cx = padLeft + i * stepX + stepX / 2;
+
+        var volH = 8 + ((h - l) * 3.2);
+        svg.appendChild(el('rect', {
+          x: cx - candleW / 2,
+          y: height - padBottom - volH,
+          width: candleW,
+          height: volH,
+          fill: isUp ? '#E6F5F2' : '#FDEBED'
+        }));
+
+        svg.appendChild(el('line', {
+          x1: cx, y1: yPos(h), x2: cx, y2: yPos(l),
+          stroke: color, 'stroke-width': '1.25'
+        }));
+
+        var bodyTop = yPos(Math.max(o, cl));
+        var bodyBot = yPos(Math.min(o, cl));
+        var bodyH = Math.max(1.5, bodyBot - bodyTop);
+        svg.appendChild(el('rect', {
+          x: cx - candleW / 2,
+          y: bodyTop,
+          width: candleW,
+          height: bodyH,
+          fill: color,
+          rx: '0.5'
+        }));
+      });
+
+      svg.appendChild(el('rect', {
+        x: width - padRight + 2, y: closeY - 10, width: 62, height: 20, rx: '3', fill: '#089981'
+      }));
+      svg.appendChild(el('text', {
+        x: width - padRight + 8, y: closeY + 4,
+        fill: '#FFFFFF', 'font-family': 'Red Hat Mono, monospace', 'font-size': '11', 'font-weight': '600'
+      }, '121.79'));
+
+      var tabs = document.querySelectorAll('[role="tab"]');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          tabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.setAttribute('tabindex', '-1');
+            t.className = 'px-gutter-sm py-0.5 rounded-xs text-light-on-surface-variant font-label text-label-md hover:text-light-on-surface';
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.setAttribute('tabindex', '0');
+          tab.className = 'px-gutter-sm py-0.5 rounded-xs bg-light-surface-container-lowest text-light-primary font-label text-label-md border border-light-outline-variant';
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

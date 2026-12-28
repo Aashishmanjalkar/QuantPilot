@@ -31,6 +31,12 @@ const PATHS = {
   sparkle: (
     <path d="M10 5l1.8 5.2L17 12l-5.2 1.8L10 19l-1.8-5.2L3 12l5.2-1.8zM18 3v4M16 5h4M19 17v4M17 19h4" />
   ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
   restart: <path d="M5 13a7 7 0 1 0 7-7H8M11 3L8 6l3 3" />,
 } satisfies Record<string, ReactNode>;
 

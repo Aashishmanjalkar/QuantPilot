@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { strategySchema, type BacktestResult, type Strategy } from "@quantpilot/shared";
+import { createAccountStore } from "../src/accounts";
+import type { NewsItem, NewsProvider } from "../src/news";
 import type { QuantClient } from "../src/quantClient";
+import { openSqlite } from "../src/sqlite";
 import type { RunStore, RunView } from "../src/store";
 
 export const validStrategy = {
@@ -75,6 +78,12 @@ export function memoryStore(): RunStore & { runs: Map<string, RunView> } {
     async getRun(id) {
       return runs.get(id) ?? null;
     },
+    async listRuns() {
+      return [];
+    },
+    async unfinishedRunIds() {
+      return [];
+    },
     async markRunning(id, progress) {
       patch(id, { status: "running", progress, error: null });
     },
@@ -90,6 +99,23 @@ export function memoryStore(): RunStore & { runs: Map<string, RunView> } {
     async failIfUnfinished(id, error) {
       const status = runs.get(id)?.status;
       if (status === "queued" || status === "running") patch(id, { status: "failed", error });
+    },
+  };
+}
+
+/** Account parts of the app over a fresh in-memory database, without Google. */
+export function accountDeps() {
+  return {
+    accounts: createAccountStore(openSqlite(":memory:")),
+    google: null,
+    webUrl: "http://localhost:3000",
+  };
+}
+
+export function fakeNews(items: NewsItem[] = []): NewsProvider {
+  return {
+    async latest() {
+      return items;
     },
   };
 }

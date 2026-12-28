@@ -2,16 +2,22 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app";
 import { QuantError } from "../../src/quantClient";
-import { fakeQuant, memoryStore, validStrategy } from "../fakes";
+import { accountDeps, fakeNews, fakeQuant, memoryStore, validStrategy } from "../fakes";
 
-function setup(overrides: Parameters<typeof fakeQuant>[0] = {}, enqueueFails = false) {
+function setup(
+  overrides: Parameters<typeof fakeQuant>[0] = {},
+  enqueueFails = false,
+  news = fakeNews(),
+) {
   const store = memoryStore();
   const enqueue = vi.fn(async (_runId: string) => {
     if (enqueueFails) throw new Error("redis down");
   });
   const app = createApp({
+    ...accountDeps(),
     store,
     quant: fakeQuant(overrides),
+    news,
     queue: { enqueue },
     corsOrigin: "http://localhost:3000",
     now: () => new Date("2026-03-31T10:00:00Z"),
@@ -395,5 +401,35 @@ describe("GET /api/scans/breakout", () => {
     const res = await request(app).get("/api/scans/breakout").query({ asOf: "2021-06-01" });
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe("scan_unavailable");
+  });
+});
+
+describe("GET /api/market/news", () => {
+  it("returns the provider's headlines", async () => {
+    const items = [
+      {
+        title: "Nifty ends higher",
+        url: "https://news.google.com/rss/articles/a",
+        source: "Mint",
+        publishedAt: "2026-03-31T09:00:00.000Z",
+      },
+    ];
+    const { app } = setup({}, false, fakeNews(items));
+    const res = await request(app).get("/api/market/news");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ items });
+    expect(res.headers["cache-control"]).toBe("public, max-age=300");
+  });
+
+  it("answers 503 when the feed cannot be read", async () => {
+    const news = {
+      latest: async () => {
+        throw new Error("feed down");
+      },
+    };
+    const { app } = setup({}, false, news);
+    const res = await request(app).get("/api/market/news");
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe("news_unavailable");
   });
 });

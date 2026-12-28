@@ -9,15 +9,15 @@ from __future__ import annotations
 
 import datetime as dt
 import io
-import json
 import logging
 import re
+import sqlite3
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 import pandas as pd
-import psycopg
 from pydantic import BaseModel
 
 from quant.schema import TICKER_PATTERN
@@ -243,54 +243,40 @@ class MemoryBarCache:
         self._store[key] = bars.copy()
 
 
-class PostgresBarCache:
-    """Stores bars as JSON in a `quant_bar_cache` table created on first use.
+class SqliteBarCache:
+    """Stores bars as JSON in a SQLite file created on first use.
 
-    Cache failures are logged and treated as misses so a cache outage never fails
-    a backtest.
+    Cache failures are logged and treated as misses so a cache problem never fails
+    a backtest. Each call opens its own connection: requests and scans use many threads.
     """
 
-    def __init__(self, database_url: str) -> None:
-        self._url = database_url
-        self._ready = False
+    def __init__(self, path: Path) -> None:
+        self._path = path
 
-    def _connect(self) -> psycopg.Connection[tuple[Any, ...]]:
-        conn = psycopg.connect(self._url, connect_timeout=5)
-        if not self._ready:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "CREATE TABLE IF NOT EXISTS quant_bar_cache ("
-                    " key TEXT PRIMARY KEY,"
-                    " bars JSONB NOT NULL,"
-                    " created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
-                )
-            conn.commit()
-            self._ready = True
+    def _connect(self) -> sqlite3.Connection:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(self._path, timeout=10)
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("CREATE TABLE IF NOT EXISTS bars (key TEXT PRIMARY KEY, data TEXT NOT NULL)")
         return conn
 
     def get(self, key: str) -> pd.DataFrame | None:
         try:
-            with self._connect() as conn, conn.cursor() as cur:
-                cur.execute("SELECT bars FROM quant_bar_cache WHERE key = %s", (key,))
-                row = cur.fetchone()
-        except Exception as exc:
+            with closing(self._connect()) as conn:
+                row = conn.execute("SELECT data FROM bars WHERE key = ?", (key,)).fetchone()
+        except (sqlite3.Error, OSError) as exc:
             log.warning("bar cache read failed: %s", type(exc).__name__)
             return None
         if row is None:
             return None
-        payload = row[0] if isinstance(row[0], str) else json.dumps(row[0])
-        df = pd.read_json(io.StringIO(payload), orient="split")
-        return validate_bars(df, key)
+        return validate_bars(pd.read_json(io.StringIO(row[0]), orient="split"), key)
 
     def put(self, key: str, bars: pd.DataFrame) -> None:
         payload = bars.to_json(orient="split", date_format="iso")
         try:
-            with self._connect() as conn, conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO quant_bar_cache (key, bars) VALUES (%s, %s::jsonb)"
-                    " ON CONFLICT (key) DO UPDATE SET bars = EXCLUDED.bars, created_at = now()",
-                    (key, payload),
+            with closing(self._connect()) as conn, conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO bars (key, data) VALUES (?, ?)", (key, payload)
                 )
-                conn.commit()
-        except Exception as exc:
+        except (sqlite3.Error, OSError) as exc:
             log.warning("bar cache write failed: %s", type(exc).__name__)

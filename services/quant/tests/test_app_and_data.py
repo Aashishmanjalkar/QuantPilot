@@ -17,6 +17,7 @@ from quant.data import (
     DataProviderError,
     FixtureProvider,
     MemoryBarCache,
+    SqliteBarCache,
     parse_lookup,
     validate_bars,
 )
@@ -375,3 +376,22 @@ def test_bars_rejects_bad_query(client: TestClient, params: dict[str, Any]) -> N
     error = res.json()["error"]
     assert error["code"] == "validation_error"
     assert error["message"] != "Strategy is invalid"
+
+
+def test_sqlite_cache_keeps_bars_across_restarts(tmp_path: Path) -> None:
+    bars = FixtureProvider(FIXTURES).get_daily_bars(
+        "DEMO", dt.date(2022, 1, 1), dt.date(2022, 3, 31)
+    )
+    path = tmp_path / "new" / "bars.db"
+    SqliteBarCache(path).put("k", bars)
+    again = SqliteBarCache(path)
+    cached = again.get("k")
+    assert cached is not None
+    pd.testing.assert_frame_equal(cached, bars, check_freq=False, check_names=False)
+    assert again.get("other") is None
+
+
+def test_sqlite_cache_failure_is_a_miss(tmp_path: Path) -> None:
+    path = tmp_path / "bars.db"
+    path.write_text("this is not a database, just some text")
+    assert SqliteBarCache(path).get("k") is None

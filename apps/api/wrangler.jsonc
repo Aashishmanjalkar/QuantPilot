@@ -1,0 +1,52 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "quantpilot-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Private: only the web Worker reaches it, through its API service binding.
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    // Public address of the web app, no trailing slash. Change before deploying.
+    "WEB_URL": "https://quantpilot.example.workers.dev",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "quantpilot",
+      // Printed by `wrangler d1 create quantpilot`. Change before deploying.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "queues": {
+    "producers": [{ "binding": "BACKTESTS", "queue": "quantpilot-backtests" }],
+    "consumers": [
+      {
+        "queue": "quantpilot-backtests",
+        "max_batch_size": 1,
+        "max_batch_timeout": 0,
+        "max_retries": 2,
+        "dead_letter_queue": "quantpilot-backtests-dead",
+      },
+      { "queue": "quantpilot-backtests-dead", "max_batch_timeout": 0 },
+    ],
+  },
+  "containers": [
+    {
+      "class_name": "QuantContainer",
+      "image": "../../services/quant/Dockerfile",
+      "instance_type": "basic",
+      // One shared instance: it caps the cost and keeps one warm price cache.
+      "max_instances": 1,
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "QUANT", "class_name": "QuantContainer" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuantContainer"] }],
+  // `wrangler dev` reaches the quant service through QUANT_URL instead (docs/deployment.md).
+  "dev": { "enable_containers": false },
+  "observability": { "enabled": true },
+}

@@ -1,60 +1,27 @@
-import { z } from "zod";
+import { simStateSchema } from "@quantpilot/shared";
+import type { z } from "zod";
 import type { Sim } from "./simulator";
 
-/** Where the simulator keeps its wallet: this browser only, no account needed. */
+/**
+ * Where the simulator keeps its wallet: this browser, or the user's account once signed in
+ * (walletSync.ts). The same keys name the wallets in both.
+ */
 export const SIM_STORAGE_KEY = "qp-sim-v1";
+
+const BACKTEST_PREFIX = "qp-backtest-v1:";
 
 /** A backtest opened from the scanner keeps its own wallet, apart from the simulator's. */
 export const backtestStorageKey = (ticker: string, date: string) =>
-  `qp-backtest-v1:${ticker}:${date}`;
+  `${BACKTEST_PREFIX}${ticker}:${date}`;
 
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const money = z.number().finite();
-
-const tradeSchema = z.object({
-  id: z.number().int(),
-  ticker: z.string(),
-  qty: z.number().int().positive(),
-  stop: money,
-  target: money,
-  orderDate: date,
-  refPrice: money,
-  status: z.enum(["pending", "open", "closed", "cancelled"]),
-  entryDate: date.nullable(),
-  entryPrice: money.nullable(),
-  entryFee: money,
-  mark: money.nullable(),
-  exitRequested: z.boolean(),
-  exitDate: date.nullable(),
-  exitPrice: money.nullable(),
-  exitFee: money,
-  exitReason: z.enum(["stop", "target", "manual"]).nullable(),
-  note: z.string().nullable(),
-});
+/** The stock and scan day of a backtest's key; null for the simulator's. */
+export function parseBacktestKey(key: string): { ticker: string; date: string } | null {
+  const m = /^qp-backtest-v1:(.+):(\d{4}-\d{2}-\d{2})$/.exec(key);
+  return m ? { ticker: m[1]!, date: m[2]! } : null;
+}
 
 // QP-STD-002: stored state is outside input too (older versions, hand edits).
-export const simSchema = z.object({
-  version: z.literal(1),
-  startDate: date,
-  capital: money,
-  costPct: money,
-  date,
-  cash: money,
-  trades: z.array(tradeSchema),
-  history: z.array(z.object({ date, equity: money, cash: money, realized: money })),
-  events: z.array(
-    z.object({
-      date,
-      tradeId: z.number().int(),
-      ticker: z.string(),
-      kind: z.enum(["filled", "stop", "target", "manual", "cancelled"]),
-      qty: z.number(),
-      price: money.nullable(),
-      pnl: money.nullable(),
-    }),
-  ),
-  nextId: z.number().int(),
-}) satisfies z.ZodType<Sim>;
+const simSchema = simStateSchema satisfies z.ZodType<Sim>;
 
 export function parseSim(raw: string | null): Sim | null {
   if (!raw) return null;
@@ -80,5 +47,16 @@ export function saveSim(sim: Sim | null, key = SIM_STORAGE_KEY): void {
     else localStorage.removeItem(key);
   } catch {
     // Storage full or disabled: the session still works, it just isn't kept.
+  }
+}
+
+/** Keys of every wallet this browser holds. */
+export function localWalletKeys(): string[] {
+  try {
+    return Object.keys(localStorage).filter(
+      (k) => k === SIM_STORAGE_KEY || k.startsWith(BACKTEST_PREFIX),
+    );
+  } catch {
+    return [];
   }
 }

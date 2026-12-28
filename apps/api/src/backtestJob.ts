@@ -2,10 +2,11 @@ import type { QuantClient } from "./quantClient";
 import { QuantError } from "./quantClient";
 import type { RunStore } from "./store";
 
-export const BACKTEST_QUEUE = "backtests";
+export const MAX_ATTEMPTS = 2;
 
-export interface BacktestJobData {
-  runId: string;
+/** Starts a stored run in the background: localQueue.ts, or Cloudflare Queues in worker.ts. */
+export interface Enqueuer {
+  enqueue(runId: string): Promise<void>;
 }
 
 /** Queue-agnostic view of one job attempt. */
@@ -20,7 +21,7 @@ export interface JobAttempt {
 /** Thrown when a failure must not be retried (caller input, bad data). */
 export class PermanentJobError extends Error {}
 
-/** Message stored when a job fails outside the processor (e.g. it stalled repeatedly). */
+/** Message stored when a job fails outside the processor (e.g. the database was unavailable). */
 export const LOST_JOB_MESSAGE = "Backtest was interrupted; please run it again";
 
 /**

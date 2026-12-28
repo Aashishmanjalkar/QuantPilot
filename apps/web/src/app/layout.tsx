@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AccountLink } from "./AccountLink";
+import { AccountNotice } from "./AccountNotice";
+import { AuthProvider } from "./AuthProvider";
 import { Icon } from "./Icon";
 import { MainNav } from "./MainNav";
 import { SymbolSearch } from "./SymbolSearch";
@@ -47,26 +50,36 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <header className="topbar">
-          <div className="container topbar-inner">
-            <Link href="/" className="brand">
-              <span className="brand-mark" aria-hidden="true">
-                <Icon name="trend" size={18} />
-              </span>
-              QuantPilot
-            </Link>
-            <SymbolSearch />
-            <MainNav />
-            <ThemeToggle />
-          </div>
-        </header>
-        <main className="container page">{children}</main>
-        <footer className="footer">
-          <div className="container" data-testid="disclaimer">
-            Results are historical simulations, not investment advice. Past performance does not
-            predict future returns. Data excludes delisted tickers (survivorship bias).
-          </div>
-        </footer>
+        <AuthProvider>
+          <header className="topbar">
+            <div className="container topbar-inner">
+              <Link href="/" className="brand">
+                <span className="brand-mark" aria-hidden="true">
+                  <Icon name="trend" size={18} />
+                </span>
+                QuantPilot
+              </Link>
+              <SymbolSearch />
+              <MainNav />
+              <AccountLink />
+              <ThemeToggle />
+            </div>
+          </header>
+          <main className="container page">
+            <AccountNotice />
+            {children}
+          </main>
+          <footer className="footer">
+            <div className="container footer-inner">
+              <p data-testid="disclaimer">
+                QuantPilot is for educational purposes only. Results are historical simulations, not
+                investment advice. Past performance does not predict future returns. Data excludes
+                delisted tickers (survivorship bias).
+              </p>
+              <p>© 2026 QuantPilot</p>
+            </div>
+          </footer>
+        </AuthProvider>
       </body>
     </html>
   );

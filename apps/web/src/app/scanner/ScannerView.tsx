@@ -51,7 +51,9 @@ export function ScannerView({
   });
   const [scan, setScan] = useState<BreakoutScan | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [loading, setLoading] = useState(false);
+  /** The settings being scanned; the form can change while the scan runs. */
+  const [pending, setPending] = useState<BreakoutScanParams | null>(null);
+  const loading = pending !== null;
   const abort = useRef<AbortController | null>(null);
 
   const run = useCallback(
@@ -59,7 +61,7 @@ export function ScannerView({
       abort.current?.abort();
       const controller = new AbortController();
       abort.current = controller;
-      setLoading(true);
+      setPending(p);
       setError(null);
       // Keep the date and universe in the URL so "Back to scanner" returns to the same scan.
       router.replace(`/scanner?${new URLSearchParams({ asOf: p.asOf, universe: p.universe })}`, {
@@ -74,7 +76,7 @@ export function ScannerView({
           err instanceof ApiError ? err.body : { code: "unknown", message: "Something went wrong" },
         );
       }
-      if (!controller.signal.aborted) setLoading(false);
+      if (!controller.signal.aborted) setPending(null);
     },
     [router],
   );
@@ -229,12 +231,7 @@ export function ScannerView({
           </button>
         </div>
       </form>
-      {loading && (
-        <p className="muted-sm" role="status">
-          The first scan of a date fetches every stock and can take a minute; later scans of the
-          same date are fast.
-        </p>
-      )}
+      {pending && <ScanLoader params={pending} />}
 
       {error && (
         <div className="error" role="alert">
@@ -253,6 +250,32 @@ export function ScannerView({
 
       {scan && <ScanResults scan={scan} />}
     </>
+  );
+}
+
+/** Shown while a scan runs. The API reports no progress, so this counts time, not stocks. */
+function ScanLoader({ params }: { params: BreakoutScanParams }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const { name } = SCAN_UNIVERSES[params.universe];
+  return (
+    <section className="card scan-loader" data-testid="scan-loader">
+      <span className="scan-loader-ring" aria-hidden="true" />
+      <div role="status">
+        <h2>Scanning {name} stocks…</h2>
+        <p>
+          Please wait, this can take a minute. The first scan of a date has to fetch prices for
+          every stock; scanning the same date again is much faster.
+        </p>
+      </div>
+      <span className="muted-sm num" aria-hidden="true">
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} elapsed
+      </span>
+    </section>
   );
 }
 

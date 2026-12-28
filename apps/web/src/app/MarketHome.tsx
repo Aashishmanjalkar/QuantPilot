@@ -10,6 +10,7 @@ import {
   type MarketBars,
 } from "@/lib/api";
 import { formatChangePct, formatPrice, knownName, shortSymbol, summarize } from "@/lib/market";
+import { MarketNews } from "./MarketNews";
 import { PriceChart } from "./PriceChart";
 import { StrategyCards } from "./StrategyCards";
 
@@ -164,6 +165,7 @@ export function MarketHome({ symbol }: { symbol: string }) {
           <StrategyCards ticker={symbol} label={knownName(symbol) ?? short} />
         </aside>
       </div>
+      <MarketNews />
     </>
   );
 }

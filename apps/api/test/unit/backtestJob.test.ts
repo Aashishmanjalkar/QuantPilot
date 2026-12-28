@@ -1,7 +1,6 @@
 import { strategySchema } from "@quantpilot/shared";
 import { describe, expect, it, vi } from "vitest";
-import { LOST_JOB_MESSAGE, PermanentJobError, processBacktest } from "../../src/backtestJob";
-import { reconcileFailedJob } from "../../src/queue";
+import { PermanentJobError, processBacktest } from "../../src/backtestJob";
 import { QuantError } from "../../src/quantClient";
 import { fakeQuant, memoryStore, sampleResult, validStrategy } from "../fakes";
 
@@ -88,32 +87,5 @@ describe("processBacktest", () => {
     };
     await processBacktest(job, { store, quant: fakeQuant() });
     expect((await store.getRun(run.id))?.status).toBe("completed");
-  });
-});
-
-describe("reconcileFailedJob", () => {
-  type FakeJob = { isFailed(): Promise<boolean> } | undefined;
-  const queueWith = (job: FakeJob) =>
-    ({ getJob: async () => job }) as unknown as Parameters<typeof reconcileFailedJob>[0];
-
-  it("fails a run whose job ended failed without the processor marking it", async () => {
-    const { store, run } = await setup();
-    await store.markRunning(run.id, 10);
-    await reconcileFailedJob(queueWith({ isFailed: async () => true }), store)(run.id);
-    expect(await store.getRun(run.id)).toMatchObject({ status: "failed", error: LOST_JOB_MESSAGE });
-  });
-
-  it("leaves a run alone while its job waits for a retry", async () => {
-    const { store, run } = await setup();
-    await store.markRunning(run.id, 10);
-    await reconcileFailedJob(queueWith({ isFailed: async () => false }), store)(run.id);
-    expect((await store.getRun(run.id))?.status).toBe("running");
-  });
-
-  it("does not overwrite a completed or already-failed run", async () => {
-    const { store, run } = await setup();
-    await store.markFailed(run.id, "no price data for DEMO");
-    await reconcileFailedJob(queueWith(undefined), store)(run.id);
-    expect((await store.getRun(run.id))?.error).toBe("no price data for DEMO");
   });
 });
