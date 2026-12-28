@@ -1,6 +1,7 @@
 # ADR-0004: yfinance with caching behind a DataProvider interface
 
-Status: Accepted (2026-11-23, project setup)
+Status: Accepted (2026-11-23, project setup). The cache is now SQLite:
+[ADR-0005](0005-sqlite-and-cloudflare.md).
 
 ## Context
 

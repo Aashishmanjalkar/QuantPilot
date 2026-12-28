@@ -1,8 +1,9 @@
 # Architecture
 
 Status: milestone 1 implemented (2026-11-23): all four modules exist and the main flow
-below runs end to end for the fixed RSI and breakout forms. Plain-English parsing, result explanation,
-auth, and plan limits are not built yet. Update this file as modules land, and record
+below runs end to end for the fixed RSI and breakout forms. Accounts and Cloudflare
+support were added on 2026-12-27 ([ADR-0005](adr/0005-sqlite-and-cloudflare.md)). Plain-English
+parsing, result explanation and plan limits are not built yet. Update this file as modules land, and record
 significant changes as ADRs.
 
 ## Purpose
@@ -17,16 +18,18 @@ honest backtest methodology matter more than feature count.
 | Path | Tech | Responsibility | Talks to |
 |---|---|---|---|
 | `apps/web` | Next.js, TypeScript | UI: strategy input, saved strategies, results charts, job progress | `apps/api` (HTTP + WebSocket) |
-| `apps/api` | Express, TypeScript, Prisma, BullMQ | Auth (JWT), users, saved strategies, plan limits, job queue, progress events. Public API surface. | Postgres, Redis, `services/quant` |
-| `services/quant` | Python, FastAPI, Pydantic, pandas | Strategy schema (owner), NL→strategy parsing via LLM, market data, indicators, backtest engine, metrics, result explanation | Claude API, market data provider, Postgres/Redis (cache) |
-| `packages/shared` | TypeScript | Generated strategy JSON Schema and TS types consumed by `apps/*` | — |
+| `apps/api` | Express, TypeScript, SQLite | Accounts, sessions, wallets, backtest runs and their queue, progress events. Public API surface. | SQLite (D1 on Cloudflare), `services/quant` |
+| `services/quant` | Python, FastAPI, Pydantic, pandas | Strategy schema (owner), NL→strategy parsing via LLM, market data, indicators, backtest engine, metrics, result explanation | Claude API, market data provider, SQLite file (price cache) |
+| `packages/shared` | TypeScript | Generated strategy JSON Schema and TS types, and the simulator wallet schema, consumed by `apps/*` | — |
 
-Infrastructure (Docker Compose): Postgres, Redis, the three services.
+Infrastructure: Docker Compose runs the three services, each keeping its data in a SQLite file on a
+volume. On Cloudflare the same code runs as two Workers, a Container, a D1 database and a queue;
+see [deployment](deployment.md).
 
 ## Main flow (first milestone)
 
 1. User submits a strategy (fixed RSI form at first; plain English later) to `apps/api`.
-2. `apps/api` validates input, stores the strategy, enqueues a BullMQ backtest job.
+2. `apps/api` validates input, stores the strategy, queues a backtest job.
 3. A worker in `apps/api` calls `services/quant` `POST /backtest` with the strategy JSON.
 4. `services/quant` loads (cached) OHLCV data, computes indicators, runs the vectorized
    engine, returns trades, equity curve, and metrics.
@@ -41,12 +44,33 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   asks `services/quant` `POST /strategies/validate` for semantic checks (for example date
   order) before storing anything; it returns `202` with the run. `GET /api/backtests/:id`
   returns the run. `GET /ws?runId=` sends `{"type":"run","run":...}` snapshots read from
-  Postgres on connect and on each BullMQ event, then closes at `completed`/`failed`.
-- The BullMQ worker runs inside the `apps/api` process (`RUN_WORKER=true`); two attempts for
-  retryable failures (quant timeout/5xx), none for input errors (quant 4xx).
+  the database on connect and on each change, then closes at `completed`/`failed`. Cloudflare has
+  no WebSocket here: the results page polls `GET /api/backtests/:id` instead, as it does whenever
+  a socket drops.
+- Backtests get two attempts for retryable failures (quant timeout/5xx), none for input errors
+  (quant 4xx). Locally the queue runs inside the API process (`localQueue.ts`) and unfinished runs
+  are queued again at startup, so there must be only one API process. On Cloudflare it is
+  Cloudflare Queues (`worker.ts`); a run whose job is lost ends in the dead-letter queue, which
+  marks it failed.
+- Results are stored in parts of 500,000 characters, because a D1 row holds at most 2 MB.
+- Accounts (`accountRoutes.ts`, `accounts.ts`): email and password (scrypt), or Google (OpenID
+  Connect code flow with PKCE, state and nonce). The session is a random token in an `HttpOnly`,
+  `SameSite=Lax` cookie for 30 days; the database stores only its hash. Writes from another
+  origin are refused. Sign-in allows 10 attempts per account and address, and 50 per address, in
+  15 minutes. Endpoints: `/api/auth/session|signup|login|logout|google|google/callback`.
+- Emails are not verified at sign-up. So when someone signs in with Google on an address that
+  already has a password account, the accounts are joined and the password and old sessions stop
+  working: whoever set them may not own the address.
+- A user's data: `GET /api/me/backtests` (runs made while signed in, latest 50) and
+  `GET|PUT|DELETE /api/me/wallets/:key`. Runs made signed out belong to nobody. Any run can be
+  opened by its unguessable link.
 - `services/quant` endpoints: `GET /health`, `POST /strategies/validate`, `POST /backtest`,
   `GET /symbols/search`, `GET /bars?ticker&start&end` (daily bars for charts, at most
   ~20 years per request), and `GET /scan/breakout?as_of&universe&lookback&near_pct&min_volume_ratio&mode`.
+- Market news: `GET /api/market/news` returns the 10 latest Indian stock market headlines from
+  the Google News RSS search feed (`apps/api` `news.ts`, behind a `NewsProvider` interface),
+  cached in memory for 5 minutes. The feed's licence allows personal, non-commercial use only:
+  replace or license it before a commercial launch.
 - Breakout scanner (`apps/web` `/scanner`, via `apps/api` `GET /api/scans/breakout`): for each
   stock of a universe (`nifty200` or `nifty500`, stored in `services/quant` `universes.py`;
   symbols containing "&" are left out, so Nifty 500 scans 495), classifies
@@ -59,7 +83,7 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   The universe is today's membership applied to every date (survivorship bias, stated in the
   UI). A result's Backtest link opens `/scanner/backtest?ticker&date&universe&lookback`: the
   simulator's chart, wallet and order ticket for that one stock from the scan day. Each stock
-  and day has its own ₹1,00,000 wallet (`localStorage` `qp-backtest-v1:<ticker>:<date>`), so
+  and day has its own ₹1,00,000 wallet (key `qp-backtest-v1:<ticker>:<date>`), so
   opening one never changes the simulator's. That page links on to
   `/strategies/breakout?ticker&start&lookback`, which runs the rules from the scan day to
   today with the same entry channel.
@@ -68,7 +92,10 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   fewer than 250 earlier bars are skipped), and `support` is then the `lookback`-day base low.
 - Trading simulator (`apps/web` `/simulator`, `/simulator/wallet`): a paper-trading replay
   from a past day. State (wallet, trades, daily history) lives in the browser's
-  `localStorage` (`qp-sim-v1`, Zod-validated on load); there are no accounts yet. Bars come
+  `localStorage` (`qp-sim-v1`, Zod-validated on load) for guests, and in the account when signed
+  in, under the same keys. Signing in moves the browser's wallets into the account; one the
+  account already has stays in the browser. Each save names the revision it started from, so a
+  wallet changed in another tab or device is loaded again, never overwritten (`walletSync.ts`). Bars come
   from `apps/api` `GET /api/market/history?symbol&start&end` (explicit dates, at most ~20
   years), fetched once per stock over a wide window; the UI shows and trades only on bars up
   to the simulated day. The fill and exit rules live in `apps/web` `src/lib/simulator.ts`,
@@ -82,17 +109,16 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   Strategies panel links to the RSI form at `/strategies/rsi?ticker=` and the channel
   breakout form at `/strategies/breakout?ticker=`. The top-nav Strategies link opens
   `/strategies`, which lists every strategy form. Ranges reaching today
-  are not cached in `quant_bar_cache`, so each chart load calls the provider (the API sets
+  are not cached, so each chart load calls the provider (the API sets
   `cache-control: max-age=300`).
 - Tickers follow Yahoo's format; an index ticker starts with `^` (e.g. `^NSEI`), in the
   strategy schema and in symbol search alike.
   Market data comes from `yfinance` or, for tests and E2E, a fixture provider reading
   `services/quant/fixtures/bars/<TICKER>.csv` (synthetic `DEMO` ticker). Fetched bars are
-  cached in Postgres table `quant_bar_cache`; the planned Redis lookup cache is not built.
+  cached in a SQLite file (`QUANT_CACHE_PATH`).
 - Engine: long-only, fractional shares, `fraction` of cash invested on entry; signal at bar
   t's close fills at bar t+1's open; an open position at the end is marked to the last close.
 - Error shape for both services: `{"error": {"code", "message", "details"?: [{path, message}]}}`.
-- No authentication yet: every run is anonymous. Do not expose the stack publicly.
 
 ## Boundaries and constraints
 

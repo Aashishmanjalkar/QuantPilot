@@ -9,6 +9,8 @@ __pycache__/
 dist/
 build/
 .next/
+.open-next/
+.wrangler/
 coverage/
 .pytest_cache/
 .mypy_cache/
@@ -18,9 +20,16 @@ test-results/
 *.egg-info/
 *.tsbuildinfo
 
+# Local databases
+data/
+*.db
+*.db-shm
+*.db-wal
+
 # Secrets (QP-STD-006)
 .env
 .env.*
+.dev.vars
 !.env.example
 
 # OS / editor

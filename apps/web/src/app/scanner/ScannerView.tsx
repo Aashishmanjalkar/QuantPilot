@@ -16,7 +16,9 @@ import {
   type ScanRow,
   type ScanUniverse,
 } from "@/lib/api";
-import { money, num, pct } from "@/lib/format";
+import { dayLabel, inr, num, pct } from "@/lib/format";
+import { exchangeOf, shortSymbol } from "@/lib/market";
+import { Icon } from "../Icon";
 import { InfoTip } from "../InfoTip";
 
 const DEFAULTS: BreakoutScanParams = {
@@ -49,7 +51,9 @@ export function ScannerView({
   });
   const [scan, setScan] = useState<BreakoutScan | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [loading, setLoading] = useState(false);
+  /** The settings being scanned; the form can change while the scan runs. */
+  const [pending, setPending] = useState<BreakoutScanParams | null>(null);
+  const loading = pending !== null;
   const abort = useRef<AbortController | null>(null);
 
   const run = useCallback(
@@ -57,7 +61,7 @@ export function ScannerView({
       abort.current?.abort();
       const controller = new AbortController();
       abort.current = controller;
-      setLoading(true);
+      setPending(p);
       setError(null);
       // Keep the date and universe in the URL so "Back to scanner" returns to the same scan.
       router.replace(`/scanner?${new URLSearchParams({ asOf: p.asOf, universe: p.universe })}`, {
@@ -72,7 +76,7 @@ export function ScannerView({
           err instanceof ApiError ? err.body : { code: "unknown", message: "Something went wrong" },
         );
       }
-      if (!controller.signal.aborted) setLoading(false);
+      if (!controller.signal.aborted) setPending(null);
     },
     [router],
   );
@@ -93,11 +97,18 @@ export function ScannerView({
     void run(params);
   }
 
+  const settings = [
+    SCAN_UNIVERSES[params.universe].name,
+    params.asOf.split("-").reverse().join("-"),
+    `${params.lookback}d ${params.mode === "ath" ? "base" : "range"}`,
+    `${params.minVolumeRatio}× vol`,
+  ].join(" · ");
+
   return (
     <>
-      <form className="card" onSubmit={onSubmit} noValidate aria-label="Scan settings">
-        <div className="form-grid">
-          <label className="field span-3">
+      <form className="card scan-form" onSubmit={onSubmit} noValidate aria-label="Scan settings">
+        <div className="scan-fields">
+          <label className="field">
             <span className="field-label">Setup</span>
             <span className="field-control">
               <select
@@ -116,7 +127,7 @@ export function ScannerView({
               </select>
             </span>
           </label>
-          <label className="field span-3">
+          <label className="field">
             <span className="field-label">Stocks</span>
             <span className="field-control">
               <select
@@ -135,7 +146,7 @@ export function ScannerView({
               </select>
             </span>
           </label>
-          <label className="field span-2">
+          <label className="field">
             <span className="field-label">Scan date</span>
             <span className="field-control">
               <input
@@ -147,9 +158,9 @@ export function ScannerView({
               />
             </span>
           </label>
-          <label className="field span-2">
+          <label className="field">
             <span className="field-label">
-              {params.mode === "ath" ? "Base: low of the last" : "Resistance: high of the last"}
+              {params.mode === "ath" ? "Base (days)" : "Range (days)"}
             </span>
             <span className="field-control">
               <input
@@ -162,8 +173,8 @@ export function ScannerView({
               <span className="suffix">days</span>
             </span>
           </label>
-          <label className="field span-2">
-            <span className="field-label">Near breakout: within</span>
+          <label className="field">
+            <span className="field-label">Near breakout</span>
             <span className="field-control">
               <input
                 name="nearPct"
@@ -172,13 +183,13 @@ export function ScannerView({
                 value={params.nearPct}
                 onChange={(e) => set("nearPct", e.target.value)}
               />
-              <span className="suffix">% below</span>
+              <span className="suffix">%</span>
             </span>
           </label>
-          <div className="field span-2 field-stack">
+          <div className="field field-stack">
             <div className="field-label-row">
               <label className="field-label" htmlFor="field-minVolumeRatio">
-                Breakout volume at least
+                Min volume
               </label>
               <InfoTip label="Breakout volume">
                 A breakout on heavy volume is more convincing. This compares the day&apos;s volume
@@ -202,20 +213,25 @@ export function ScannerView({
             </span>
           </div>
         </div>
-        <div className="form-actions">
+        <div className="scan-foot">
+          <span className="scan-settings num">{settings}</span>
+          <button
+            type="button"
+            className="btn-quiet"
+            disabled={loading}
+            onClick={() => setParams(DEFAULTS)}
+          >
+            Reset
+          </button>
           <button type="submit" className="btn-primary" disabled={loading}>
+            <Icon name="radar" />
             {loading
               ? `Scanning ${SCAN_UNIVERSES[params.universe].size} stocks…`
               : `Scan ${SCAN_UNIVERSES[params.universe].name}`}
           </button>
-          {loading && (
-            <p className="muted-sm" role="status">
-              The first scan of a date fetches every stock and can take a minute; later scans of the
-              same date are fast.
-            </p>
-          )}
         </div>
       </form>
+      {pending && <ScanLoader params={pending} />}
 
       {error && (
         <div className="error" role="alert">
@@ -237,17 +253,124 @@ export function ScannerView({
   );
 }
 
+/** Shown while a scan runs. The API reports no progress, so this counts time, not stocks. */
+function ScanLoader({ params }: { params: BreakoutScanParams }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const { name } = SCAN_UNIVERSES[params.universe];
+  return (
+    <section className="card scan-loader" data-testid="scan-loader">
+      <span className="scan-loader-ring" aria-hidden="true" />
+      <div role="status">
+        <h2>Scanning {name} stocks…</h2>
+        <p>
+          Please wait, this can take a minute. The first scan of a date has to fetch prices for
+          every stock; scanning the same date again is much faster.
+        </p>
+      </div>
+      <span className="muted-sm num" aria-hidden="true">
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} elapsed
+      </span>
+    </section>
+  );
+}
+
 function ScanResults({ scan }: { scan: BreakoutScan }) {
   const total = scan.scanned + scan.skipped.length;
   const ath = scan.mode === "ath";
-  const level = ath
-    ? "its all-time high (the highest high since 2000 or listing)"
-    : `the highest high of the previous ${scan.lookback} days`;
+  const matches = scan.broke_out.length + scan.near.length;
+  const level = ath ? "all-time high" : `${scan.lookback}-day high`;
+  const href = (r: ScanRow) =>
+    `/scanner/backtest?${new URLSearchParams({
+      ticker: r.ticker,
+      date: r.date,
+      universe: scan.universe,
+      lookback: String(scan.lookback),
+    })}`;
+  const row = (r: ScanRow, brokeOut: boolean) => {
+    const exchange = exchangeOf(r.ticker);
+    return (
+      <tr key={r.ticker}>
+        <td className="left">
+          <span className="stock-name">{shortSymbol(r.ticker)}</span>
+          {exchange && <span className="tag">{exchange}</span>}
+        </td>
+        <td>{inr(r.close)}</td>
+        <td>
+          <span className={`pill ${r.change_pct > 0 ? "pos" : r.change_pct < 0 ? "neg" : ""}`}>
+            {pct(r.change_pct)}
+          </span>
+        </td>
+        <td>{r.volume_ratio === null ? "—" : `${num(r.volume_ratio, 1)}× avg`}</td>
+        <td
+          className={`left scan-status${brokeOut ? " pos" : ""}`}
+          title={`${ath ? "All-time high" : "Resistance"} ${inr(r.resistance)}`}
+        >
+          {brokeOut
+            ? `Breakout · ${ath ? "New ATH" : `${scan.lookback}-day high`}`
+            : `Near ${ath ? "ATH" : "resistance"} · ${pct(r.distance_pct, 1)}`}
+        </td>
+        <td>
+          <Link
+            className="table-link"
+            href={href(r)}
+            aria-label={`Open chart for ${shortSymbol(r.ticker)}`}
+          >
+            Open chart
+            <Icon name="forward" size={13} />
+          </Link>
+        </td>
+      </tr>
+    );
+  };
+
   return (
     <>
-      <p className="muted" data-testid="scan-summary">
-        Scanned {scan.scanned} of {total} {scan.universe_name} stocks as of {scan.as_of}, using{" "}
-        {ath ? "all-time highs" : `${scan.lookback}-day ranges`} and prices from {scan.data_source}.
+      <section className="card" aria-label="Scanner matches" data-testid="scan-matches">
+        <div className="card-head">
+          <div className="card-title">
+            <h2>Matching setups</h2>
+            <span className="tag">
+              {matches} {matches === 1 ? "match" : "matches"}
+            </span>
+          </div>
+          <span className="muted-sm num">As of {dayLabel(scan.as_of)}</span>
+        </div>
+        {matches === 0 ? (
+          <p className="muted">
+            No stock broke out or closed near its high on this day with these settings.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th className="left">Ticker</th>
+                  <th>Close</th>
+                  <th>1D Change</th>
+                  <th>Volume</th>
+                  <th className="left">Setup status</th>
+                  <th>Backtest</th>
+                </tr>
+              </thead>
+              <tbody className="num">
+                {scan.broke_out.map((r) => row(r, true))}
+                {scan.near.map((r) => row(r, false))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <p className="muted-sm" data-testid="scan-summary">
+        Scanned {scan.scanned} of {total} {scan.universe_name} stocks with prices from{" "}
+        {scan.data_source}. A breakout closed above its {level}
+        {scan.min_volume_ratio > 0 &&
+          ` on at least ${scan.min_volume_ratio}× the ${scan.volume_window}-day average volume`}
+        ; a near setup closed at most {scan.near_pct}% below it.
         {ath && (
           <>
             {" "}
@@ -255,30 +378,6 @@ function ScanResults({ scan }: { scan: BreakoutScan }) {
           </>
         )}
       </p>
-      <ResultTable
-        title="Broke out"
-        note={`Closed above ${level}${
-          scan.min_volume_ratio > 0
-            ? `, on at least ${scan.min_volume_ratio}× the ${scan.volume_window}-day average volume`
-            : ""
-        }.${ath ? "" : " This is the breakout strategy's buy signal."}`}
-        empty="No stock broke out on this day with these settings."
-        resistanceLabel={ath ? "All-time high" : "Resistance"}
-        rows={scan.broke_out}
-        lookback={scan.lookback}
-        universe={scan.universe}
-        testId="scan-broke-out"
-      />
-      <ResultTable
-        title="Near breakout"
-        note={`Closed at most ${scan.near_pct}% below that high: a setup that may break out next.`}
-        resistanceLabel={ath ? "All-time high" : "Resistance"}
-        empty="No stock closed this close to its high."
-        rows={scan.near}
-        lookback={scan.lookback}
-        universe={scan.universe}
-        testId="scan-near"
-      />
       {scan.skipped.length > 0 && (
         <details className="card">
           <summary className="muted">{scan.skipped.length} stocks skipped</summary>
@@ -287,7 +386,7 @@ function ScanResults({ scan }: { scan: BreakoutScan }) {
               const tickers = scan.skipped.filter((s) => s.reason === reason);
               return tickers.length === 0 ? null : (
                 <li key={reason}>
-                  {text}: {tickers.map((s) => shortTicker(s.ticker)).join(", ")}
+                  {text}: {tickers.map((s) => shortSymbol(s.ticker)).join(", ")}
                 </li>
               );
             })}
@@ -301,93 +400,4 @@ function ScanResults({ scan }: { scan: BreakoutScan }) {
       </p>
     </>
   );
-}
-
-function ResultTable({
-  title,
-  note,
-  empty,
-  rows,
-  lookback,
-  testId,
-  resistanceLabel,
-  universe,
-}: {
-  title: string;
-  note: string;
-  empty: string;
-  resistanceLabel: string;
-  universe: string;
-  rows: ScanRow[];
-  lookback: number;
-  testId: string;
-}) {
-  return (
-    <section className="card" data-testid={testId}>
-      <div className="card-head">
-        <div>
-          <h2>{title}</h2>
-          <p className="section-note">{note}</p>
-        </div>
-        <span className="muted-sm num">{rows.length}</span>
-      </div>
-      {rows.length === 0 ? (
-        <p className="muted">{empty}</p>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th className="left">Stock</th>
-                <th className="left">Day</th>
-                <th>Close</th>
-                <th>{resistanceLabel}</th>
-                <th>vs resistance</th>
-                <th>{resistanceLabel === "Resistance" ? "Range width" : "High vs base low"}</th>
-                <th>Volume</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody className="num">
-              {rows.map((r) => (
-                <tr key={r.ticker}>
-                  <td className="left">{shortTicker(r.ticker)}</td>
-                  <td className="left muted-cell">{r.date}</td>
-                  <td>{money(r.close)}</td>
-                  <td>{money(r.resistance)}</td>
-                  <td>
-                    <span className={`pill ${r.distance_pct > 0 ? "pos" : ""}`}>
-                      {pct(r.distance_pct, 1)}
-                    </span>
-                  </td>
-                  <td className="muted-cell">{pct(r.channel_pct, 1).replace("+", "")}</td>
-                  <td>{r.volume_ratio === null ? "—" : `${num(r.volume_ratio, 1)}×`}</td>
-                  <td>
-                    <Link
-                      className="strategy-cta"
-                      href={`/scanner/backtest?${new URLSearchParams({
-                        ticker: r.ticker,
-                        date: r.date,
-                        universe,
-                        lookback: String(lookback),
-                      }).toString()}`}
-                    >
-                      Backtest
-                      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                        <path d="M5 12h14M13 6l6 6-6 6" />
-                      </svg>
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function shortTicker(ticker: string): string {
-  return ticker.replace(/\.NS$/, "");
 }

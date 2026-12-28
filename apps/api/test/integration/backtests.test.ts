@@ -1,27 +1,17 @@
 import { createServer, type Server } from "node:http";
 import { connect, type AddressInfo } from "node:net";
-import { PrismaClient } from "@prisma/client";
 import { strategySchema } from "@quantpilot/shared";
-import type { Queue, Worker } from "bullmq";
-import type { Redis } from "ioredis";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { createApp } from "../../src/app";
-import type { BacktestJobData } from "../../src/backtestJob";
-import {
-  createQueue,
-  createRunEvents,
-  createWorker,
-  reconcileFailedJob,
-  redisConnection,
-  type Enqueuer,
-} from "../../src/queue";
+import { LOST_JOB_MESSAGE } from "../../src/backtestJob";
+import { createLocalQueue, type LocalQueue } from "../../src/localQueue";
 import { createQuantClient } from "../../src/quantClient";
-import { createPrismaStore, type RunView } from "../../src/store";
+import { openSqlite } from "../../src/sqlite";
+import { createRunStore, type RunStore, type RunView } from "../../src/store";
 import { attachRunSocket } from "../../src/ws";
-import { sampleResult, validStrategy } from "../fakes";
-import { TEST_DATABASE_URL, TEST_REDIS_URL } from "./setup";
+import { accountDeps, fakeNews, sampleResult, validStrategy } from "../fakes";
 
 /**
  * Stub of services/quant: validates with the shared schema. Tickers select behavior:
@@ -72,41 +62,43 @@ function startQuantStub(): Promise<{
   );
 }
 
-let prisma: PrismaClient;
+let db: ReturnType<typeof openSqlite>;
 let api: Server;
 let apiUrl: string;
 let quantStub: Awaited<ReturnType<typeof startQuantStub>>;
-let conns: Redis[];
-let queue: Queue<BacktestJobData> & Enqueuer;
-let worker: Worker<BacktestJobData>;
-let events: ReturnType<typeof createRunEvents>;
-let store: ReturnType<typeof createPrismaStore>;
+let queue: LocalQueue;
+let store: RunStore;
 
 beforeAll(async () => {
-  prisma = new PrismaClient({ datasourceUrl: TEST_DATABASE_URL });
+  db = openSqlite(":memory:");
   quantStub = await startQuantStub();
-  conns = [0, 1, 2].map(() => redisConnection(TEST_REDIS_URL));
-  const [qc, wc, ec] = conns as [Redis, Redis, Redis];
-  store = createPrismaStore(prisma);
+  store = createRunStore(db);
   const quant = createQuantClient(quantStub.url, 5000);
-  queue = createQueue(qc, { backoffMs: 200 });
-  worker = createWorker(wc, { store, quant });
-  events = createRunEvents(ec, { onFailed: reconcileFailedJob(queue, store) });
-  await events.ready();
-  api = createServer(createApp({ store, quant, queue, corsOrigin: "http://localhost:3000" }));
-  attachRunSocket(api, { store, events });
+  queue = createLocalQueue({ store, quant }, { backoffMs: 200 });
+  api = createServer(
+    createApp({
+      ...accountDeps(),
+      store,
+      quant,
+      news: fakeNews(),
+      queue,
+      corsOrigin: "http://localhost:3000",
+    }),
+  );
+  attachRunSocket(api, { store, events: queue });
   await new Promise<void>((r) => api.listen(0, "127.0.0.1", r));
   apiUrl = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
-  await worker?.close();
-  await Promise.allSettled([queue?.close(), events?.close()]);
-  conns?.forEach((c) => c.disconnect());
+  queue?.close();
   await new Promise<void>((r) => api?.close(() => r()));
   await new Promise<void>((r) => quantStub?.server.close(() => r()));
-  await prisma?.$disconnect();
+  db?.close();
 });
+
+const countRuns = async () =>
+  (await db.prepare("SELECT COUNT(*) AS n FROM backtest_runs").first<{ n: number }>())?.n;
 
 /** Collects WebSocket run snapshots until the server closes the socket. */
 function watchRun(runId: string): Promise<RunView[]> {
@@ -129,7 +121,7 @@ function watchRun(runId: string): Promise<RunView[]> {
   });
 }
 
-describe("backtest flow against Postgres + Redis", () => {
+describe("backtest flow against SQLite and the local queue", () => {
   it("QP-IT-001 POST /api/backtests stores, queues, runs, and pushes completion over WebSocket", async () => {
     const res = await request(api).post("/api/backtests").send({ strategy: validStrategy });
     expect(res.status).toBe(202);
@@ -140,15 +132,12 @@ describe("backtest flow against Postgres + Redis", () => {
     expect(last?.status).toBe("completed");
     expect(last?.result?.ticker).toBe("DEMO");
 
-    const row = await prisma.backtestRun.findUniqueOrThrow({
-      where: { id: runId },
-      include: { strategy: true },
-    });
-    expect(row.status).toBe("completed");
-    expect(row.progress).toBe(100);
-    expect(row.result).toEqual(sampleResult);
-    expect(row.strategy.name).toBe(validStrategy.name);
-    expect(row.strategy.definition).toMatchObject({
+    const row = await store.getRun(runId);
+    expect(row?.status).toBe("completed");
+    expect(row?.progress).toBe(100);
+    expect(row?.result).toEqual(sampleResult);
+    expect(row?.strategy).toMatchObject({
+      name: validStrategy.name,
       ticker: "DEMO",
       costs: { commission_bps: 5, slippage_bps: 5 },
     });
@@ -156,13 +145,13 @@ describe("backtest flow against Postgres + Redis", () => {
   });
 
   it("QP-IT-002 an invalid strategy is rejected with 422 and nothing is stored", async () => {
-    const before = await prisma.backtestRun.count();
+    const before = await countRuns();
     const res = await request(api)
       .post("/api/backtests")
       .send({ strategy: { ...validStrategy, initial_capital: -5 } });
     expect(res.status).toBe(422);
     expect(res.body.error.details[0].path).toBe("strategy.initial_capital");
-    expect(await prisma.backtestRun.count()).toBe(before);
+    expect(await countRuns()).toBe(before);
   });
 
   it("QP-IT-003 a quant input error fails the run with a user-facing message", async () => {
@@ -175,9 +164,9 @@ describe("backtest flow against Postgres + Redis", () => {
       status: "failed",
       error: "no price data for NODATA",
     });
-    const row = await prisma.backtestRun.findUniqueOrThrow({ where: { id: res.body.id } });
-    expect(row.status).toBe("failed");
-    expect(row.result).toBeNull();
+    const row = await store.getRun(res.body.id);
+    expect(row?.status).toBe("failed");
+    expect(row?.result).toBeNull();
   });
 
   it("QP-IT-004 GET /api/backtests/:id returns the persisted run", async () => {
@@ -206,9 +195,7 @@ describe("backtest flow against Postgres + Redis", () => {
       .send({ strategy: { ...validStrategy, ticker: "DOWN" } });
     const snapshots = await watchRun(res.body.id);
     expect(snapshots.at(-1)).toMatchObject({ status: "failed", error: "boom" });
-    const job = await queue.getJob(res.body.id);
-    expect(job?.attemptsMade).toBe(2);
-    expect(await job?.isFailed()).toBe(true);
+    expect(quantStub.backtestTickers.filter((t) => t === "DOWN")).toHaveLength(2);
   });
 
   it("QP-IT-007 a malformed WebSocket frame does not crash the API", async () => {
@@ -245,5 +232,39 @@ describe("backtest flow against Postgres + Redis", () => {
     expect(closedBy).toBe("server");
     const health = await request(api).get("/health");
     expect(health.status).toBe(200);
+  });
+
+  it("QP-IT-008 runs left unfinished by a stopped process are resumed", async () => {
+    const run = await store.createRun(strategySchema.parse(validStrategy));
+    await store.markRunning(run.id, 10);
+    const quant = createQuantClient(quantStub.url, 5000);
+    const next = createLocalQueue({ store, quant });
+    const done = new Promise<void>((resolve) => next.subscribe(run.id, resolve));
+    await next.resume();
+    await done;
+    await expect.poll(async () => (await store.getRun(run.id))?.status).toBe("completed");
+    next.close();
+  });
+
+  it("QP-IT-009 a run whose job cannot record its failure is not left running", async () => {
+    const run = await store.createRun(strategySchema.parse(validStrategy));
+    const broken: RunStore = {
+      ...store,
+      markRunning: async () => Promise.reject(new Error("db busy")),
+      markFailed: async () => Promise.reject(new Error("db busy")),
+    };
+    const quant = createQuantClient(quantStub.url, 5000);
+    const next = createLocalQueue({ store: broken, quant }, { backoffMs: 1 });
+    await next.enqueue(run.id);
+    await expect.poll(async () => (await store.getRun(run.id))?.error).toBe(LOST_JOB_MESSAGE);
+    next.close();
+  });
+
+  it("stores a result larger than one part and reads it back", async () => {
+    const small = createRunStore(db, 100);
+    const run = await small.createRun(strategySchema.parse(validStrategy));
+    await small.markCompleted(run.id, sampleResult);
+    await small.markCompleted(run.id, sampleResult); // a repeated job replaces, not appends
+    expect((await small.getRun(run.id))?.result).toEqual(sampleResult);
   });
 });

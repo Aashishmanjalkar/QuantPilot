@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, getMarketHistory } from "@/lib/api";
 import { SIM_STORAGE_KEY, loadSim, saveSim } from "@/lib/simStore";
 import type { Bar, Sim } from "@/lib/simulator";
+import { accountWallet } from "@/lib/walletSync";
+import { useAuth } from "../AuthProvider";
 
 /** Trading calendar source: the Nifty 50 trades on every NSE session. */
 export const CALENDAR_SYMBOL = "^NSEI";
@@ -21,27 +23,43 @@ export function latestDay(): string {
   return shiftDays(isoDay(new Date()), -1);
 }
 
-/** The saved simulation; `undefined` until the browser storage has been read. */
+const noSubscription = () => () => {};
+
+/**
+ * The saved simulation: from the user's account when signed in, otherwise from this
+ * browser. `undefined` until it is known.
+ */
 export function useSim(
   key = SIM_STORAGE_KEY,
 ): [Sim | null | undefined, (next: Sim | null) => void] {
-  const [sim, setSim] = useState<Sim | null | undefined>(undefined);
+  const { user } = useAuth();
+  const [local, setLocal] = useState<Sim | null | undefined>(undefined);
   useEffect(() => {
-    setSim(loadSim(key));
+    setLocal(loadSim(key));
     const onStorage = (e: StorageEvent) => {
-      if (e.key === key) setSim(loadSim(key));
+      if (e.key === key) setLocal(loadSim(key));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [key]);
+
+  const remote = user ? accountWallet(user.id, key) : null;
+  const stored = useSyncExternalStore(
+    remote ? remote.subscribe : noSubscription,
+    () => remote?.sim,
+    () => undefined,
+  );
+  useEffect(() => void remote?.load(), [remote]);
+
   const update = useCallback(
     (next: Sim | null) => {
+      if (remote) return remote.set(next);
       saveSim(next, key);
-      setSim(next);
+      setLocal(next);
     },
-    [key],
+    [key, remote],
   );
-  return [sim, update];
+  return [user === undefined ? undefined : remote ? stored : local, update];
 }
 
 type Loaded = { from: string; to: string; bars: Bar[]; byDate: Map<string, Bar> };

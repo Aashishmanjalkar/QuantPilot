@@ -1,53 +1,59 @@
 import { createServer } from "node:http";
-import { PrismaClient } from "@prisma/client";
+import { createAccountStore } from "./accounts";
 import { createApp } from "./app";
-import { loadConfig } from "./config";
-import {
-  createQueue,
-  createRunEvents,
-  createWorker,
-  reconcileFailedJob,
-  redisConnection,
-} from "./queue";
+import { googleRedirectUri, loadConfig } from "./config";
+import { createGoogleAuth } from "./google";
+import { createLocalQueue } from "./localQueue";
+import { createGoogleNews } from "./news";
 import { createQuantClient } from "./quantClient";
-import { createPrismaStore } from "./store";
+import { openSqlite } from "./sqlite";
+import { createRunStore } from "./store";
 import { attachRunSocket } from "./ws";
 
+// Entry point for local use and Docker. On Cloudflare, worker.ts takes this file's place.
 const config = loadConfig();
-const prisma = new PrismaClient();
-const store = createPrismaStore(prisma);
+const db = openSqlite(config.DATABASE_PATH);
+const store = createRunStore(db);
 const quant = createQuantClient(config.QUANT_URL, config.QUANT_TIMEOUT_MS);
+const queue = createLocalQueue({ store, quant });
 
-const queueConn = redisConnection(config.REDIS_URL);
-const eventsConn = redisConnection(config.REDIS_URL);
-const queue = createQueue(queueConn);
-const events = createRunEvents(eventsConn, { onFailed: reconcileFailedJob(queue, store) });
-const workerConn = config.RUN_WORKER ? redisConnection(config.REDIS_URL) : null;
-const worker = workerConn ? createWorker(workerConn, { store, quant }) : null;
-worker?.on("failed", (job, err) => {
-  console.error(`backtest job ${job?.id ?? "?"} attempt failed: ${err.message}`);
-});
-
-const server = createServer(createApp({ store, quant, queue, corsOrigin: config.CORS_ORIGIN }));
-const wss = attachRunSocket(server, { store, events });
+const server = createServer(
+  createApp({
+    store,
+    accounts: createAccountStore(db),
+    google:
+      config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
+        ? createGoogleAuth({
+            clientId: config.GOOGLE_CLIENT_ID,
+            clientSecret: config.GOOGLE_CLIENT_SECRET,
+            redirectUri: googleRedirectUri(config),
+          })
+        : null,
+    webUrl: config.WEB_URL,
+    quant,
+    news: createGoogleNews(),
+    queue,
+    corsOrigin: config.CORS_ORIGIN,
+  }),
+);
+const wss = attachRunSocket(server, { store, events: queue });
 
 server.on("error", (err) => {
   console.error(`http server error: ${err.name}: ${err.message}`);
   process.exit(1);
 });
 server.listen(config.PORT, () => {
-  console.log(`api listening on :${config.PORT} (worker ${worker ? "on" : "off"})`);
+  console.log(`api listening on :${config.PORT}`);
+  void queue.resume();
 });
 
-async function shutdown(signal: string) {
+function shutdown(signal: string) {
   console.log(`${signal} received, shutting down`);
+  queue.close();
   wss.close();
   server.close();
-  await worker?.close();
-  await Promise.allSettled([queue.close(), events.close()]);
-  for (const c of [queueConn, eventsConn, workerConn]) c?.disconnect();
-  await prisma.$disconnect();
+  db.close();
   process.exit(0);
 }
-process.on("SIGTERM", () => void shutdown("SIGTERM"));
-process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

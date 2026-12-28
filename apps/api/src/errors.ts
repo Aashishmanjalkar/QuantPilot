@@ -65,7 +65,11 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next
     });
     return;
   }
-  if (isBodyParseError(err)) {
+  if (bodyErrorType(err) === "entity.too.large") {
+    res.status(413).json({ error: { code: "too_large", message: "Request is too large" } });
+    return;
+  }
+  if (bodyErrorType(err) === "entity.parse.failed") {
     res.status(400).json({ error: { code: "bad_request", message: "Malformed JSON body" } });
     return;
   }
@@ -73,11 +77,7 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next
   res.status(500).json({ error: { code: "internal_error", message: "Internal server error" } });
 };
 
-function isBodyParseError(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "type" in err &&
-    (err as { type: unknown }).type === "entity.parse.failed"
-  );
+/** The `type` body-parser puts on its errors. */
+function bodyErrorType(err: unknown): unknown {
+  return typeof err === "object" && err !== null && "type" in err ? err.type : null;
 }

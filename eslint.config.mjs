@@ -9,6 +9,8 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/dist/**",
       "**/.next/**",
+      "**/.open-next/**",
+      "**/.wrangler/**",
       "**/next-env.d.ts",
       "**/coverage/**",
       "**/playwright-report/**",

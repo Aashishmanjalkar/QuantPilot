@@ -57,6 +57,7 @@ const scanRowSchema = z.object({
   ticker: z.string(),
   date: isoDate,
   close: z.number(),
+  change_pct: z.number(),
   resistance: z.number(),
   support: z.number(),
   distance_pct: z.number(),
@@ -102,11 +103,16 @@ export interface QuantClient {
   scanBreakout(params: BreakoutScanParams): Promise<BreakoutScan>;
 }
 
-export function createQuantClient(baseUrl: string, timeoutMs: number): QuantClient {
+export function createQuantClient(
+  baseUrl: string,
+  timeoutMs: number,
+  /** On Cloudflare, requests go to the container binding instead of the network. */
+  fetchFn: (request: Request) => Promise<Response> = fetch,
+): QuantClient {
   async function request(url: URL, init: RequestInit, timeout: number): Promise<unknown> {
     let res: Response;
     try {
-      res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeout) });
+      res = await fetchFn(new Request(url, { ...init, signal: AbortSignal.timeout(timeout) }));
     } catch (err) {
       const timedOut = err instanceof Error && err.name === "TimeoutError";
       throw new QuantError(

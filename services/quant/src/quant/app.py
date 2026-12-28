@@ -24,7 +24,7 @@ from quant.data import (
     DataProvider,
     DataProviderError,
     FixtureProvider,
-    PostgresBarCache,
+    SqliteBarCache,
     SymbolMatch,
     YFinanceProvider,
 )
@@ -49,7 +49,7 @@ class Settings(BaseSettings):
 
     data_provider: Literal["yfinance", "fixture"] = "yfinance"
     fixture_dir: Path = Path(__file__).resolve().parents[2] / "fixtures" / "bars"
-    cache_database_url: str | None = None
+    cache_path: Path | None = None
 
 
 def build_provider(settings: Settings) -> DataProvider:
@@ -58,8 +58,8 @@ def build_provider(settings: Settings) -> DataProvider:
         inner = FixtureProvider(settings.fixture_dir)
     else:
         inner = YFinanceProvider()
-    if settings.cache_database_url:
-        return CachingProvider(inner, PostgresBarCache(settings.cache_database_url))
+    if settings.cache_path:
+        return CachingProvider(inner, SqliteBarCache(settings.cache_path))
     return inner
 
 

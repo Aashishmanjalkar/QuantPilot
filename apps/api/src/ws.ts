@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
-import type { RunEvents } from "./queue";
+import type { RunEvents } from "./localQueue";
 import type { RunStore } from "./store";
 
 /**

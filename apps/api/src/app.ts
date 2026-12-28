@@ -2,16 +2,18 @@ import { strategySchema } from "@quantpilot/shared";
 import cors from "cors";
 import express, { type Express } from "express";
 import { z } from "zod";
+import { currentUser, registerAccountRoutes, type AccountDeps } from "./accountRoutes";
+import type { Enqueuer } from "./backtestJob";
 import { errorHandler, HttpError, zodDetails } from "./errors";
 import { breakoutScanQuery, marketBarsQuery, marketHistoryQuery, rangeDates } from "./market";
-import type { Enqueuer } from "./queue";
+import type { NewsProvider } from "./news";
 import { QuantError, type QuantClient } from "./quantClient";
-import type { RunStore } from "./store";
 
-export interface AppDeps {
-  store: RunStore;
+export interface AppDeps extends AccountDeps {
   quant: QuantClient;
+  news: NewsProvider;
   queue: Enqueuer;
+  /** Origins whose pages may call the API with the session cookie. */
   corsOrigin: string | string[];
   /** Clock for chart ranges; injectable for tests. */
   now?: () => Date;
@@ -26,12 +28,25 @@ const symbolQuery = z.object({
 export function createApp(deps: AppDeps): Express {
   const app = express();
   app.disable("x-powered-by");
-  app.use(cors({ origin: deps.corsOrigin }));
+  app.use(cors({ origin: deps.corsOrigin, credentials: true }));
+  // Browsers send Origin on every cross-site write, so a foreign page cannot use the cookie.
+  const origins = new Set([deps.corsOrigin].flat());
+  app.use((req, _res, next) => {
+    const { origin } = req.headers;
+    if (origin && !["GET", "HEAD"].includes(req.method) && !origins.has(origin)) {
+      throw new HttpError(403, "forbidden_origin", "Requests from this site are not allowed");
+    }
+    next();
+  });
+  // Wallets hold years of daily history; the cap keeps a row under D1's 2 MB limit.
+  app.use("/api/me/wallets", express.json({ limit: "1800kb" }));
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
   });
+
+  registerAccountRoutes(app, deps);
 
   app.post("/api/backtests", async (req, res) => {
     // QP-STD-002: structural validation with the generated schema...
@@ -54,7 +69,8 @@ export function createApp(deps: AppDeps): Express {
       throw new HttpError(503, "quant_unavailable", "Strategy validation is unavailable");
     }
 
-    const run = await deps.store.createRun(strategy);
+    const user = await currentUser(req, deps.accounts);
+    const run = await deps.store.createRun(strategy, user?.id ?? null);
     try {
       await deps.queue.enqueue(run.id);
     } catch {
@@ -113,6 +129,16 @@ export function createApp(deps: AppDeps): Express {
       throw new HttpError(503, "market_data_unavailable", "Market data is unavailable");
     }
     res.set("cache-control", "public, max-age=300").json({ symbol, start, end, bars });
+  });
+
+  app.get("/api/market/news", async (_req, res) => {
+    let items;
+    try {
+      items = await deps.news.latest();
+    } catch {
+      throw new HttpError(503, "news_unavailable", "Market news is unavailable");
+    }
+    res.set("cache-control", "public, max-age=300").json({ items });
   });
 
   app.get("/api/scans/breakout", async (req, res) => {

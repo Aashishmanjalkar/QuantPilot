@@ -161,9 +161,9 @@ function EquityCurve({ history, capital }: { history: DayPoint[]; capital: numbe
       c.applyOptions({
         layout: {
           background: { type: ColorType.Solid, color: "transparent" },
-          textColor: v("--muted"),
+          textColor: v("--axis"),
           fontFamily: getComputedStyle(node).fontFamily,
-          fontSize: 12,
+          fontSize: 11,
           attributionLogo: false,
         },
         grid: { vertLines: { visible: false }, horzLines: { color: v("--grid") } },
@@ -386,7 +386,7 @@ function TradeHistory({ trades }: { trades: Trade[] }) {
                         : (t.note ?? "Cancelled");
                 return (
                   <tr key={t.id}>
-                    <td className="left">{short(t.ticker)}</td>
+                    <td className="left stock-name">{short(t.ticker)}</td>
                     <td className="left muted-cell">{t.entryDate ?? `ordered ${t.orderDate}`}</td>
                     <td>{t.qty}</td>
                     <td>{inr(t.entryPrice)}</td>

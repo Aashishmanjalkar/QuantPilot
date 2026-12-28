@@ -6,7 +6,8 @@ COPY src ./src
 RUN pip install .
 COPY fixtures ./fixtures
 ENV QUANT_FIXTURE_DIR=/app/fixtures/bars
-RUN useradd --create-home app
+# /data: the price cache, a volume in compose.yaml.
+RUN useradd --create-home app && mkdir /data && chown app /data
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "quant.main:app", "--host", "0.0.0.0", "--port", "8000"]

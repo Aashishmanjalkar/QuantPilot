@@ -1,6 +1,7 @@
 # ADR-0001: pnpm monorepo with Node API and Python quant service
 
-Status: Accepted (2026-11-23, project setup)
+Status: Accepted (2026-11-23, project setup). Prisma, Postgres, BullMQ and Redis were replaced by
+[ADR-0005](0005-sqlite-and-cloudflare.md).
 
 ## Context
 

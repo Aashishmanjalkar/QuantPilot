@@ -7,6 +7,7 @@ import { money, num, pct } from "@/lib/format";
 import { describeCondition, strategyKind } from "@/lib/strategyForm";
 import { CandleChart } from "./CandleChart";
 import { EquityChart } from "./EquityChart";
+import { Icon } from "../../Icon";
 
 const STATUS_TEXT: Record<Run["status"], string> = {
   queued: "Queued",
@@ -76,9 +77,7 @@ export function RunView({ id }: { id: string }) {
         href={`/strategies/${strategyKind(s)}?ticker=${encodeURIComponent(s.ticker)}`}
         className="back"
       >
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <path d="M19 12H5M11 6l-6 6 6 6" />
-        </svg>
+        <Icon name="back" size={14} />
         New backtest
       </Link>
 

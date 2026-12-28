@@ -289,7 +289,7 @@ test("QP-E2E-011 simulator: the user draws the stop and target on the chart, the
 
   // Find the target line by its resize cursor, and drag it down a little.
   await page.waitForTimeout(200);
-  const lineX = box.x + box.width * 0.82;
+  const lineX = box.x + box.width * 0.87; // inside the zone drawn past the last candle
   let lineY: number | null = null;
   for (let y = box.y + 2; y < box.y + box.height * 0.5; y += 3) {
     await page.mouse.move(lineX, y);
@@ -329,6 +329,14 @@ test("QP-E2E-012 scanner backtest: chart first, wallet and ticket beside it, dai
   expect(ticketBox.x).toBeGreaterThan(chartBox.x + chartBox.width);
   expect(ticketBox.y).toBeGreaterThan(walletBox.y);
 
+  // Positions sit under the chart, and both columns end level.
+  const positionsBox = (await page.getByTestId("sim-positions").boundingBox())!;
+  const ticketCardBox = (await page.locator(".sim-side > .card").last().boundingBox())!;
+  expect(positionsBox.y).toBeGreaterThan(chartBox.y + chartBox.height);
+  expect(positionsBox.x + positionsBox.width).toBeLessThan(ticketCardBox.x);
+  const bottomGap = positionsBox.y + positionsBox.height - (ticketCardBox.y + ticketCardBox.height);
+  expect(Math.abs(bottomGap)).toBeLessThanOrEqual(1);
+
   const intervals = page.getByRole("group", { name: "Candle interval" });
   const pressed = (name: string) => intervals.getByRole("button", { name, exact: true });
   await expect(pressed("Daily")).toHaveAttribute("aria-pressed", "true");
@@ -358,4 +366,98 @@ test("QP-E2E-012 scanner backtest: chart first, wallet and ticket beside it, dai
 
   await page.getByRole("link", { name: "Scanner" }).first().click();
   await expect(page).toHaveURL(/\/scanner/);
+});
+
+test("QP-E2E-013 scanner lists breakouts, then near setups, in one table; phone header and theme work", async ({
+  page,
+}) => {
+  // The fixture stack has no Nifty stocks, so the scan response is stubbed.
+  const row = (ticker: string, change_pct: number, distance_pct: number) => ({
+    ticker,
+    date: "2021-06-01",
+    close: 121.79,
+    change_pct,
+    resistance: 120,
+    support: 100,
+    distance_pct,
+    channel_pct: 20,
+    volume_ratio: 2.8,
+  });
+  await page.route("**/api/scans/breakout?*", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        mode: "ath",
+        universe: "nifty200",
+        universe_name: "Nifty 200",
+        as_of: "2021-06-01",
+        lookback: 20,
+        near_pct: 3,
+        min_volume_ratio: 1.5,
+        volume_window: 20,
+        data_source: "stub",
+        scanned: 2,
+        broke_out: [row("JSWENERGY.NS", 7.01, 1.5)],
+        near: [row("TATAPOWER.NS", -0.4, -0.8)],
+        skipped: [],
+      },
+    }),
+  );
+  await page.goto("/scanner");
+  await page.getByRole("button", { name: "Scan Nifty 200" }).click();
+  const rows = page.getByTestId("scan-matches").locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("+7.01%");
+  await expect(rows.nth(0)).toContainText("Breakout · New ATH");
+  await expect(rows.nth(1)).toContainText("Near ATH · -0.8%");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const search = page.getByRole("combobox", { name: "Search stocks and indices" });
+  await expect(search).toBeHidden();
+  await page.getByRole("button", { name: "Search stocks" }).click();
+  await expect(search).toBeFocused();
+  await expect(page.getByRole("link", { name: "Scanner", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Toggle theme" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  await page.goto("/scanner?asOf=2021-06-01");
+  await page.getByRole("link", { name: "Open chart for JSWENERGY" }).click();
+  await expect(page).toHaveURL(/\/scanner\/backtest\?ticker=JSWENERGY\.NS&date=2021-06-01/);
+});
+
+test("QP-E2E-014 home lists market news below the chart; a failed load can be retried", async ({
+  page,
+}) => {
+  // Headlines come from a live feed, so the response is stubbed: down first, then up.
+  let up = false;
+  await page.route("**/api/market/news", (route) =>
+    route.fulfill({
+      status: up ? 200 : 503,
+      headers: { "access-control-allow-origin": "*" },
+      json: up
+        ? {
+            items: [
+              {
+                title: "Nifty ends higher",
+                url: "https://news.google.com/rss/articles/a",
+                source: "Mint",
+                publishedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+              },
+            ],
+          }
+        : { error: { code: "news_unavailable", message: "Market news is unavailable" } },
+    }),
+  );
+  await page.goto("/");
+  const news = page.getByRole("region", { name: "Latest market news" });
+  await expect(news.getByRole("alert")).toContainText("Market news is unavailable");
+  up = true;
+  await news.getByRole("button", { name: "Try again" }).click();
+  await expect(news.getByRole("listitem")).toHaveCount(1);
+  await expect(news.getByRole("listitem")).toContainText("Mint · 3 hr ago");
+  const link = news.getByRole("link", { name: "Nifty ends higher" });
+  await expect(link).toHaveAttribute("href", "https://news.google.com/rss/articles/a");
+  await expect(link).toHaveAttribute("target", "_blank");
 });
