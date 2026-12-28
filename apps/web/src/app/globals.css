@@ -1755,7 +1755,6 @@ td.scan-status:not(.pos) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: var(--space-4);
-  align-items: start;
 }
 
 .market-grid > .card {
@@ -1940,10 +1939,6 @@ td.scan-status:not(.pos) {
   transition: opacity 100ms var(--ease);
 }
 
-.strategies-card .card-head {
-  margin-bottom: var(--space-3);
-}
-
 .strategy-item {
   display: block;
   padding: var(--space-3);
@@ -1971,8 +1966,45 @@ td.scan-status:not(.pos) {
   background: var(--raised);
 }
 
-.strategies-card .strategy-item + .strategy-item {
-  margin-top: var(--space-3);
+/* Beside the chart: compact items that share its height, preview next to the text. */
+.strategies-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.strategies-card .card-head {
+  margin-bottom: var(--space-1);
+}
+
+.strategies-card .strategy-item {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: var(--space-3);
+}
+
+.strategies-card .strategy-item-head,
+.strategies-card .strategy-cta {
+  grid-column: 1 / -1;
+}
+
+.strategies-card .strategy-desc {
+  margin-bottom: 0;
+}
+
+.strategies-card .strategy-preview {
+  align-self: center;
+  justify-self: end;
+  width: 100%;
+  max-width: 240px;
+}
+
+/* Too small to read at this size; the text beside it states the rule. */
+.strategies-card .strategy-note,
+.strategies-card .rsi-preview text {
+  display: none;
 }
 
 .strategy-item:hover {

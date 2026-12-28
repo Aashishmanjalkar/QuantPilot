@@ -14,14 +14,14 @@ const CARDS: {
     kind: "rsi",
     name: "RSI Strategy",
     style: "Mean reversion",
-    desc: "Buy when RSI(14) falls below 30, sell when it rises above 70. Replayed on daily prices with costs, against buy and hold.",
+    desc: "Buy when RSI(14) falls below 30, sell when it rises above 70.",
     preview: <RsiPreview entry={30} exit={70} />,
   },
   {
     kind: "breakout",
     name: "Breakout Strategy",
     style: "Trend following",
-    desc: "Buy when the close breaks above the 20-day high, sell when it breaks below the 10-day low. Replayed on daily prices with costs, against buy and hold.",
+    desc: "Buy when the close breaks above the 20-day high, sell when it breaks below the 10-day low.",
     preview: <BreakoutPreview entry={20} exit={10} />,
   },
 ];
@@ -44,7 +44,13 @@ export function StrategyCards({ ticker, label }: { ticker?: string; label?: stri
             <span className="strategy-name">{c.name}</span>
             <span className="pill">{c.style}</span>
           </div>
-          <p className="strategy-desc">{c.desc}</p>
+          <p className="strategy-desc">
+            {c.desc}
+            <span className="strategy-note">
+              {" "}
+              Replayed on daily prices with costs, against buy and hold.
+            </span>
+          </p>
           <div className="strategy-preview" aria-hidden="true">
             {c.preview}
           </div>
