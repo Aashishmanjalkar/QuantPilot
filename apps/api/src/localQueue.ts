@@ -1,10 +1,4 @@
-import {
-  LOST_JOB_MESSAGE,
-  MAX_ATTEMPTS,
-  PermanentJobError,
-  processBacktest,
-  type Enqueuer,
-} from "./backtestJob";
+import { runBacktest, type Enqueuer } from "./backtestJob";
 import type { QuantClient } from "./quantClient";
 import type { RunStore } from "./store";
 
@@ -30,7 +24,6 @@ export function createLocalQueue(
   deps: { store: RunStore; quant: QuantClient },
   options: { backoffMs?: number } = {},
 ): LocalQueue {
-  const backoffMs = options.backoffMs ?? 2_000;
   const waiting: string[] = [];
   const listeners = new Map<string, Set<() => void>>();
   let active = 0;
@@ -40,36 +33,16 @@ export function createLocalQueue(
     for (const l of listeners.get(runId) ?? []) l();
   };
 
-  async function attemptRun(runId: string): Promise<void> {
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS && !closed; attempt++) {
-      if (attempt > 1) await new Promise((r) => setTimeout(r, backoffMs));
-      try {
-        await processBacktest(
-          {
-            runId,
-            attempt,
-            maxAttempts: MAX_ATTEMPTS,
-            reportProgress: async (p) => {
-              await deps.store.setProgress(runId, p);
-              notify(runId);
-            },
-          },
-          deps,
-        );
-        return;
-      } catch (err) {
-        const reason = err instanceof Error ? err.name : "unknown";
-        console.error(`backtest ${runId} attempt ${attempt} failed: ${reason}`);
-        if (err instanceof PermanentJobError) return;
-      }
-    }
-  }
-
   async function work(runId: string) {
     try {
-      await attemptRun(runId);
-      // Covers failures the job could not record itself.
-      if (!closed) await deps.store.failIfUnfinished(runId, LOST_JOB_MESSAGE);
+      await runBacktest(runId, deps, {
+        backoffMs: options.backoffMs,
+        reportProgress: async (p) => {
+          await deps.store.setProgress(runId, p);
+          notify(runId);
+        },
+        stopped: () => closed,
+      });
     } catch (err) {
       console.error(`backtest ${runId} lost: ${err instanceof Error ? err.name : "unknown"}`);
     } finally {

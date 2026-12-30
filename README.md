@@ -76,6 +76,9 @@ QuantPilot can run on Cloudflare: the web app and API as Workers, the database a
 managed SQLite), and the Python service as a Container. Containers need the Workers Paid plan, from
 $5 a month. The steps are in [deployment](docs/deployment.md).
 
+It is also set up for Vercel, as one project with a hosted SQLite database (Turso); see
+[Vercel deployment](docs/deployment-vercel.md).
+
 Before opening it to others, check your data rights: the price and news sources above are meant for
 personal use.
 
