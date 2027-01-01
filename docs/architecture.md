@@ -103,6 +103,10 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   the market, gaps fill at the open, and a bar reaching both counts as the stop; a cost
   percent applies to each buy and sell. The trading calendar is the `^NSEI` session list,
   falling back to the held stocks' own dates.
+- Demo video (`HowItWorks.tsx`, on the market home): a dialog that opens by itself once per browser
+  (`localStorage` `qp-demo-seen`) and again from the "How it works" button. The WebM and its poster
+  are static files in `apps/web/public/demo`, recorded from the running app with real prices by
+  `e2e/scripts/record-demo.mjs` (`pnpm demo:record`).
 - Market home (`apps/web` `/`): charts daily closes for `?symbol=` (default `^NSEI`, Nifty 50)
   via `apps/api` `GET /api/market/bars?symbol&range` (`1M`/`3M`/`6M`/`1Y`/`5Y`, ending today;
   `404 no_data` when the provider has none). A top-bar search opens any ticker's chart; the

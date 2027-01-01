@@ -86,6 +86,7 @@ Current IDs (milestone 1):
 | QP-E2E-016 | Signed in: the simulation and backtests are saved to the account | same |
 | QP-E2E-017 | Sign-up and sign-in explain what is wrong | same |
 | QP-E2E-018 | Top bar order, and the profile page on a phone | same |
+| QP-E2E-019 | The demo video opens once by itself on a first visit, plays, and can be reopened | `e2e/tests/backtest.spec.ts` |
 | QP-REG-001 | Leaving a results page (New backtest, logo) does not crash: chart series cleanup after the chart is removed | `e2e/tests/backtest.spec.ts` |
 
 Retired IDs: none.
