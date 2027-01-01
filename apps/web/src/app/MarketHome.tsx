@@ -10,6 +10,7 @@ import {
   type MarketBars,
 } from "@/lib/api";
 import { formatChangePct, formatPrice, knownName, shortSymbol, summarize } from "@/lib/market";
+import { HowItWorks } from "./HowItWorks";
 import { MarketNews } from "./MarketNews";
 import { PriceChart } from "./PriceChart";
 import { StrategyCards } from "./StrategyCards";
@@ -84,7 +85,10 @@ export function MarketHome({ symbol }: { symbol: string }) {
 
   return (
     <>
-      <h1 className="market-title">Market summary</h1>
+      <div className="market-head">
+        <h1>Market summary</h1>
+        <HowItWorks />
+      </div>
       <div className="market-grid">
         <section className="card market-card" aria-labelledby="quote-name">
           <header className="quote-head">
