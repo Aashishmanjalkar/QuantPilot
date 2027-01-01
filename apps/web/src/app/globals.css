@@ -1114,6 +1114,12 @@ input::placeholder {
   border: 1px solid var(--border);
 }
 
+.avatar-sm {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+
 .avatar-lg {
   width: 44px;
   height: 44px;

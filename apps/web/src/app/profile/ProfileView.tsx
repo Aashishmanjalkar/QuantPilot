@@ -10,7 +10,7 @@ import {
   type User,
   type WalletSummary,
 } from "@/lib/api";
-import { dayLabel, inr, pct } from "@/lib/format";
+import { dayLabel, initials, inr, pct } from "@/lib/format";
 import { SIM_STORAGE_KEY, parseBacktestKey } from "@/lib/simStore";
 import { useAuth } from "../AuthProvider";
 import { AuthForm } from "./AuthForm";
@@ -66,7 +66,7 @@ function Profile({ user }: { user: User }) {
     <>
       <header className="profile-head">
         <span className="avatar avatar-lg" aria-hidden="true">
-          {(user.name ?? user.email).slice(0, 2).toUpperCase()}
+          {initials(user)}
         </span>
         <div>
           <h1>{user.name ?? "Profile"}</h1>

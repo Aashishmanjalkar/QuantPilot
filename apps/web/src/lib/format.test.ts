@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { timeAgo } from "./format";
+import { initials, timeAgo } from "./format";
 
 describe("timeAgo", () => {
   const now = Date.parse("2026-12-27T12:00:00Z");
@@ -14,5 +14,18 @@ describe("timeAgo", () => {
     ["2026-12-25T11:00:00Z", "2 days ago"],
   ])("%s is %s", (iso, label) => {
     expect(timeAgo(iso, now)).toBe(label);
+  });
+});
+
+describe("initials", () => {
+  it.each([
+    ["High trader", "HT"],
+    ["  asha   devi  rao ", "AR"],
+    ["Asha", "AS"],
+    ["A", "A"],
+    ["   ", "ME"],
+    [null, "ME"],
+  ])("%j is %s", (name, letters) => {
+    expect(initials({ name, email: "me@example.com" })).toBe(letters);
   });
 });

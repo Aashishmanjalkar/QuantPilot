@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { initials } from "@/lib/format";
 import { useAuth } from "./AuthProvider";
 import { Icon } from "./Icon";
 
@@ -15,7 +16,13 @@ export function AccountLink() {
       className={`account-link${active ? " active" : ""}`}
       aria-current={active ? "page" : undefined}
     >
-      <Icon name="user" />
+      {user ? (
+        <span className="avatar avatar-sm" aria-hidden="true">
+          {initials(user)}
+        </span>
+      ) : (
+        <Icon name="user" />
+      )}
       {user === null ? "Sign in" : "Profile"}
     </Link>
   );
