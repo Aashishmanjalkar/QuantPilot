@@ -15,6 +15,7 @@
     "test": "pnpm -r test",
     "test:integration": "pnpm --filter @quantpilot/api test:integration",
     "test:e2e": "pnpm --filter @quantpilot/e2e e2e",
+    "demo:record": "pnpm --filter @quantpilot/e2e demo:record",
     "deploy": "pnpm --filter @quantpilot/api run deploy && pnpm --filter @quantpilot/web run deploy",
     "check": "pnpm generate:check && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
   },

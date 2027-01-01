@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "e2e": "playwright test",
+    "demo:record": "node scripts/record-demo.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
