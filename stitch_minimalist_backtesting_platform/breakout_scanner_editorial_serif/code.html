@@ -1,496 +1,1011 @@
-<!DOCTYPE html><html lang="en"><head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Breakout Scanner — QuantPilot</title>
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
-globalThis.tailwind = globalThis.tailwind || {};
-globalThis.tailwind.config = {
-  darkMode: 'class',
-  theme: {
-    extend: {
-      colors: {
-        'bullish': '#089981',
-        'on-bullish': '#212121',
-        'bullish-container': '#E6F5F2',
-        'on-bullish-container': '#055B4D',
-        'bearish': '#F23645',
-        'on-bearish': '#191919',
-        'bearish-container': '#FDEBED',
-        'on-bearish-container': '#9E1622',
-        'light-primary': '#0049DB',
-        'light-on-primary': '#FFFFFF',
-        'light-primary-container': '#2962FF',
-        'light-on-primary-container': '#F7F5FF',
-        'light-secondary': '#475AA0',
-        'light-on-secondary': '#FFFFFF',
-        'light-secondary-container': '#9FB3FF',
-        'light-on-secondary-container': '#2F4387',
-        'light-tertiary': '#9E3500',
-        'light-on-tertiary': '#FFFFFF',
-        'light-tertiary-container': '#C74500',
-        'light-on-tertiary-container': '#FFF4F1',
-        'light-error': '#BA1A1A',
-        'light-on-error': '#FFFFFF',
-        'light-error-container': '#FFDAD6',
-        'light-on-error-container': '#93000A',
-        'light-background': '#FAF8FF',
-        'light-on-background': '#191B24',
-        'light-surface': '#FAF8FF',
-        'light-surface-dim': '#D9D9E6',
-        'light-surface-bright': '#FAF8FF',
-        'light-surface-container-lowest': '#FFFFFF',
-        'light-surface-container-low': '#F3F2FF',
-        'light-surface-container': '#EDEDFA',
-        'light-surface-container-high': '#E7E7F4',
-        'light-surface-container-highest': '#E1E1EE',
-        'light-on-surface': '#191B24',
-        'light-surface-variant': '#DFE1F5',
-        'light-on-surface-variant': '#434656',
-        'light-outline': '#737687',
-        'light-outline-variant': '#C3C5D8',
-        'light-inverse-surface': '#2E303A',
-        'light-inverse-on-surface': '#F0F0FD',
-        'light-inverse-primary': '#B6C4FF',
-        'light-shadow': '#000000',
-        'light-scrim': '#000000',
-        'dark-primary': '#B6C4FF',
-        'dark-on-primary': '#002780',
-        'dark-primary-container': '#2962FF',
-        'dark-on-primary-container': '#F7F5FF',
-        'dark-secondary': '#B6C4FF',
-        'dark-on-secondary': '#142B6F',
-        'dark-secondary-container': '#2E4287',
-        'dark-on-secondary-container': '#9EB2FE',
-        'dark-tertiary': '#FFB59A',
-        'dark-on-tertiary': '#5B1B00',
-        'dark-tertiary-container': '#C74500',
-        'dark-on-tertiary-container': '#FFF4F1',
-        'dark-error': '#FFB4AB',
-        'dark-on-error': '#690005',
-        'dark-error-container': '#93000A',
-        'dark-on-error-container': '#FFDAD6',
-        'dark-background': '#11131C',
-        'dark-on-background': '#E1E1EE',
-        'dark-surface': '#11131C',
-        'dark-surface-dim': '#11131C',
-        'dark-surface-bright': '#373943',
-        'dark-surface-container-lowest': '#0C0E16',
-        'dark-surface-container-low': '#191B24',
-        'dark-surface-container': '#1D1F28',
-        'dark-surface-container-high': '#282933',
-        'dark-surface-container-highest': '#32343E',
-        'dark-on-surface': '#E1E1EE',
-        'dark-surface-variant': '#434656',
-        'dark-on-surface-variant': '#C3C5D8',
-        'dark-outline': '#8D90A2',
-        'dark-outline-variant': '#434656',
-        'dark-inverse-surface': '#E1E1EE',
-        'dark-inverse-on-surface': '#2E303A',
-        'dark-inverse-primary': '#004EE8',
-        'dark-shadow': '#000000',
-        'dark-scrim': '#000000',
-      },
-      borderRadius: {
-        'xs': '2px',
-        'sm': '4px',
-        'DEFAULT': '6px',
-        'md': '8px',
-        'lg': '12px',
-        'full': '9999px',
-      },
-      spacing: {
-        'gutter-xs': '4px',
-        'gutter-sm': '8px',
-        'gutter-md': '12px',
-        'gutter-lg': '16px',
-        'gutter-xl': '24px',
-        'section': '32px',
-        'page-margin': '20px',
-      },
-      fontFamily: {
-        'headline': ['"Red Hat Text"', 'sans-serif'],
-        'title': ['"Instrument Sans"', 'sans-serif'],
-        'body': ['"Instrument Sans"', 'sans-serif'],
-        'label': ['"Instrument Sans"', 'sans-serif'],
-        'mono': ['"Spline Sans Mono"', 'monospace'],
-      },
-      fontSize: {
-        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
-        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '600' }],
-        'headline-sm': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
-        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
-        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
-        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '400' }],
-        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
-        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.15px', fontWeight: '500' }],
-        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
-        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
-        'mono-sm': ['12px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
-      },
-      transitionDuration: {
-        'state-change': '100ms',
-        'surface-enter': '180ms',
-        'surface-exit': '120ms',
-      },
-      transitionDelay: {
-        'state-change': '0ms',
-        'surface-enter': '0ms',
-        'surface-exit': '0ms',
-      },
-      transitionTimingFunction: {
-        'state-change': 'ease-out',
-        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
-        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
-      },
-    },
-  },
-};
-if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
-</script>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair:wght@600;700&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
-  <style>
-    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
-      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
-      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
-    }
-    [hidden] { display: none !important; }
-    .font-headline { font-family: "Playfair", serif !important; }
-    .font-title, .font-body, .font-label { font-family: "Albert Sans", sans-serif !important; }
-    .font-mono { font-family: "Source Code Pro", monospace !important; }
-  </style>
-</head>
-<body class="bg-light-surface text-light-on-surface font-body antialiased">
-  <div class="min-h-[1024px] flex flex-col bg-light-surface text-light-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
-    <!-- Shared App Shell Header -->
-    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant">
-      <div class="max-w-7xl mx-auto px-page-margin h-14 flex items-center justify-between gap-gutter-lg">
-        <div class="flex items-center gap-gutter-xl">
-          <!-- Brand -->
-          <a href="#" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm">
-            <span class="inline-flex items-center justify-center w-7 h-7 rounded-sm bg-light-primary-container text-light-on-primary-container">
-              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">trending_up</span>
-            </span>
-            <span class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">QuantPilot</span>
-          </a>
-
-          <!-- Global Stock Search -->
-          <label data-component-id="input-field-search" data-component-type="input-field" data-component-variant="search" class="relative flex items-center w-72">
-            <span class="sr-only font-label text-label-md" data-design-text-token="label-md">Search stocks</span>
-            <span class="material-symbols-outlined text-body-md text-light-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">search</span>
-            <input type="search" placeholder="Search stocks, e.g. Reliance" class="w-full h-8 pl-9 pr-gutter-md rounded-sm border border-light-outline-variant bg-light-surface-container-low font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-          </label>
-        </div>
-
-        <!-- Primary Navigation & Theme Toggle -->
-        <div class="flex items-center gap-gutter-xl">
-          <nav aria-label="Primary" class="flex items-center gap-gutter-lg h-14">
-            <a href="#" class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
-              <span data-design-text-token="label-lg">Markets</span>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Breakout Scanner — QuantPilot</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      /** @type {import('tailwindcss').Config} */
+      globalThis.tailwind = globalThis.tailwind || {};
+      globalThis.tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              bullish: "#089981",
+              "on-bullish": "#212121",
+              "bullish-container": "#E6F5F2",
+              "on-bullish-container": "#055B4D",
+              bearish: "#F23645",
+              "on-bearish": "#191919",
+              "bearish-container": "#FDEBED",
+              "on-bearish-container": "#9E1622",
+              "light-primary": "#0049DB",
+              "light-on-primary": "#FFFFFF",
+              "light-primary-container": "#2962FF",
+              "light-on-primary-container": "#F7F5FF",
+              "light-secondary": "#475AA0",
+              "light-on-secondary": "#FFFFFF",
+              "light-secondary-container": "#9FB3FF",
+              "light-on-secondary-container": "#2F4387",
+              "light-tertiary": "#9E3500",
+              "light-on-tertiary": "#FFFFFF",
+              "light-tertiary-container": "#C74500",
+              "light-on-tertiary-container": "#FFF4F1",
+              "light-error": "#BA1A1A",
+              "light-on-error": "#FFFFFF",
+              "light-error-container": "#FFDAD6",
+              "light-on-error-container": "#93000A",
+              "light-background": "#FAF8FF",
+              "light-on-background": "#191B24",
+              "light-surface": "#FAF8FF",
+              "light-surface-dim": "#D9D9E6",
+              "light-surface-bright": "#FAF8FF",
+              "light-surface-container-lowest": "#FFFFFF",
+              "light-surface-container-low": "#F3F2FF",
+              "light-surface-container": "#EDEDFA",
+              "light-surface-container-high": "#E7E7F4",
+              "light-surface-container-highest": "#E1E1EE",
+              "light-on-surface": "#191B24",
+              "light-surface-variant": "#DFE1F5",
+              "light-on-surface-variant": "#434656",
+              "light-outline": "#737687",
+              "light-outline-variant": "#C3C5D8",
+              "light-inverse-surface": "#2E303A",
+              "light-inverse-on-surface": "#F0F0FD",
+              "light-inverse-primary": "#B6C4FF",
+              "light-shadow": "#000000",
+              "light-scrim": "#000000",
+              "dark-primary": "#B6C4FF",
+              "dark-on-primary": "#002780",
+              "dark-primary-container": "#2962FF",
+              "dark-on-primary-container": "#F7F5FF",
+              "dark-secondary": "#B6C4FF",
+              "dark-on-secondary": "#142B6F",
+              "dark-secondary-container": "#2E4287",
+              "dark-on-secondary-container": "#9EB2FE",
+              "dark-tertiary": "#FFB59A",
+              "dark-on-tertiary": "#5B1B00",
+              "dark-tertiary-container": "#C74500",
+              "dark-on-tertiary-container": "#FFF4F1",
+              "dark-error": "#FFB4AB",
+              "dark-on-error": "#690005",
+              "dark-error-container": "#93000A",
+              "dark-on-error-container": "#FFDAD6",
+              "dark-background": "#11131C",
+              "dark-on-background": "#E1E1EE",
+              "dark-surface": "#11131C",
+              "dark-surface-dim": "#11131C",
+              "dark-surface-bright": "#373943",
+              "dark-surface-container-lowest": "#0C0E16",
+              "dark-surface-container-low": "#191B24",
+              "dark-surface-container": "#1D1F28",
+              "dark-surface-container-high": "#282933",
+              "dark-surface-container-highest": "#32343E",
+              "dark-on-surface": "#E1E1EE",
+              "dark-surface-variant": "#434656",
+              "dark-on-surface-variant": "#C3C5D8",
+              "dark-outline": "#8D90A2",
+              "dark-outline-variant": "#434656",
+              "dark-inverse-surface": "#E1E1EE",
+              "dark-inverse-on-surface": "#2E303A",
+              "dark-inverse-primary": "#004EE8",
+              "dark-shadow": "#000000",
+              "dark-scrim": "#000000",
+            },
+            borderRadius: {
+              xs: "2px",
+              sm: "4px",
+              DEFAULT: "6px",
+              md: "8px",
+              lg: "12px",
+              full: "9999px",
+            },
+            spacing: {
+              "gutter-xs": "4px",
+              "gutter-sm": "8px",
+              "gutter-md": "12px",
+              "gutter-lg": "16px",
+              "gutter-xl": "24px",
+              section: "32px",
+              "page-margin": "20px",
+            },
+            fontFamily: {
+              headline: ['"Red Hat Text"', "sans-serif"],
+              title: ['"Instrument Sans"', "sans-serif"],
+              body: ['"Instrument Sans"', "sans-serif"],
+              label: ['"Instrument Sans"', "sans-serif"],
+              mono: ['"Spline Sans Mono"', "monospace"],
+            },
+            fontSize: {
+              "headline-lg": [
+                "28px",
+                { lineHeight: "34px", letterSpacing: "-0.5px", fontWeight: "700" },
+              ],
+              "headline-md": [
+                "20px",
+                { lineHeight: "26px", letterSpacing: "-0.25px", fontWeight: "600" },
+              ],
+              "headline-sm": [
+                "16px",
+                { lineHeight: "22px", letterSpacing: "-0.1px", fontWeight: "600" },
+              ],
+              "title-md": ["15px", { lineHeight: "20px", letterSpacing: "0px", fontWeight: "600" }],
+              "title-sm": ["13px", { lineHeight: "18px", letterSpacing: "0px", fontWeight: "600" }],
+              "body-md": ["14px", { lineHeight: "20px", letterSpacing: "0px", fontWeight: "400" }],
+              "body-sm": ["12px", { lineHeight: "17px", letterSpacing: "0px", fontWeight: "400" }],
+              "label-lg": [
+                "13px",
+                { lineHeight: "18px", letterSpacing: "0.1px", fontWeight: "600" },
+              ],
+              "label-md": [
+                "12px",
+                { lineHeight: "16px", letterSpacing: "0.15px", fontWeight: "500" },
+              ],
+              "label-sm": [
+                "12px",
+                { lineHeight: "14px", letterSpacing: "0.25px", fontWeight: "500" },
+              ],
+              "mono-md": ["13px", { lineHeight: "18px", letterSpacing: "0px", fontWeight: "500" }],
+              "mono-sm": ["12px", { lineHeight: "15px", letterSpacing: "0px", fontWeight: "500" }],
+            },
+            transitionDuration: {
+              "state-change": "100ms",
+              "surface-enter": "180ms",
+              "surface-exit": "120ms",
+            },
+            transitionDelay: {
+              "state-change": "0ms",
+              "surface-enter": "0ms",
+              "surface-exit": "0ms",
+            },
+            transitionTimingFunction: {
+              "state-change": "ease-out",
+              "surface-enter": "cubic-bezier(0.2, 0, 0, 1)",
+              "surface-exit": "cubic-bezier(0.3, 0, 1, 1)",
+            },
+          },
+        },
+      };
+      if (typeof module !== "undefined") module.exports = globalThis.tailwind.config;
+    </script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair:wght@600;700&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block"
+      rel="stylesheet"
+    />
+    <style>
+      .material-symbols-outlined,
+      .material-symbols-rounded,
+      .material-symbols-sharp,
+      .material-icons {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        line-height: 1 !important;
+        box-sizing: content-box;
+        overflow: hidden;
+        white-space: nowrap;
+        direction: ltr;
+        vertical-align: middle;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .font-headline {
+        font-family: "Playfair", serif !important;
+      }
+      .font-title,
+      .font-body,
+      .font-label {
+        font-family: "Albert Sans", sans-serif !important;
+      }
+      .font-mono {
+        font-family: "Source Code Pro", monospace !important;
+      }
+    </style>
+  </head>
+  <body class="bg-light-surface text-light-on-surface font-body antialiased">
+    <div
+      class="min-h-[1024px] flex flex-col bg-light-surface text-light-on-surface"
+      data-stitch-vh="min-h-[1024px]===min-h-screen"
+    >
+      <!-- Shared App Shell Header -->
+      <header
+        class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant"
+      >
+        <div
+          class="max-w-7xl mx-auto px-page-margin h-14 flex items-center justify-between gap-gutter-lg"
+        >
+          <div class="flex items-center gap-gutter-xl">
+            <!-- Brand -->
+            <a
+              href="#"
+              class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
+            >
+              <span
+                class="inline-flex items-center justify-center w-7 h-7 rounded-sm bg-light-primary-container text-light-on-primary-container"
+              >
+                <span class="material-symbols-outlined text-headline-sm" aria-hidden="true"
+                  >trending_up</span
+                >
+              </span>
+              <span
+                class="font-headline text-headline-sm text-light-on-surface"
+                data-design-text-token="headline-sm"
+                >QuantPilot</span
+              >
             </a>
-            <a href="#" class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
-              <span data-design-text-token="label-lg">Strategies</span>
-            </a>
-            <a href="#" aria-current="page" class="h-full inline-flex items-center border-b-2 border-light-primary font-label text-label-lg text-light-primary">
-              <span data-design-text-token="label-lg">Scanner</span>
-            </a>
-            <a href="../backtest-simulator/BacktestSimulator.html" class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
-              <span data-design-text-token="label-lg">Simulator</span>
-            </a>
-          </nav>
 
-          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle theme" class="inline-flex items-center justify-center w-8 h-8 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
-            <span class="material-symbols-outlined text-body-md" aria-hidden="true">light_mode</span>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <!-- Main Workspace -->
-    <main class="flex-1 w-full max-w-7xl mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
-      <!-- Compact Header Row -->
-      <section class="flex flex-wrap items-end justify-between gap-gutter-md">
-        <div class="flex flex-col gap-gutter-xs">
-          <div class="flex items-center gap-gutter-sm">
-            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">Breakout scanner</h1>
-            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant">
-              <span class="material-symbols-outlined text-body-sm text-light-primary" aria-hidden="true">history</span>
-              <span data-design-text-token="mono-sm">Point-in-time replay</span>
-            </span>
+            <!-- Global Stock Search -->
+            <label
+              data-component-id="input-field-search"
+              data-component-type="input-field"
+              data-component-variant="search"
+              class="relative flex items-center w-72"
+            >
+              <span class="sr-only font-label text-label-md" data-design-text-token="label-md"
+                >Search stocks</span
+              >
+              <span
+                class="material-symbols-outlined text-body-md text-light-on-surface-variant absolute left-3 pointer-events-none"
+                aria-hidden="true"
+                >search</span
+              >
+              <input
+                type="search"
+                placeholder="Search stocks, e.g. Reliance"
+                class="w-full h-8 pl-9 pr-gutter-md rounded-sm border border-light-outline-variant bg-light-surface-container-low font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+              />
+            </label>
           </div>
-          <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant max-w-prose text-pretty">Scan Nifty 200 or Nifty 500 stocks as of any past trading day using only prices known that day, then open a chart to trade forward.</p>
-        </div>
-      </section>
 
-      <!-- TradingView-Style Compact Horizontal Filter Strip -->
-      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden">
-        <form id="scanner-form" class="p-gutter-lg grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-gutter-md items-end">
-          <!-- Setup -->
-          <label data-component-id="input-field-select" data-component-type="input-field" data-component-variant="select" class="flex flex-col gap-gutter-xs">
-            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Setup</span>
-            <select id="setup-select" class="w-full h-9 px-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-              <option value="all-time-high" selected>All-time high</option>
-              <option value="52-week-high">52-week high</option>
-              <option value="range-breakout">Range breakout</option>
-              <option value="near-resistance">Near resistance</option>
-            </select>
-          </label>
+          <!-- Primary Navigation & Theme Toggle -->
+          <div class="flex items-center gap-gutter-xl">
+            <nav aria-label="Primary" class="flex items-center gap-gutter-lg h-14">
+              <a
+                href="#"
+                class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
+              >
+                <span data-design-text-token="label-lg">Markets</span>
+              </a>
+              <a
+                href="#"
+                class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
+              >
+                <span data-design-text-token="label-lg">Strategies</span>
+              </a>
+              <a
+                href="#"
+                aria-current="page"
+                class="h-full inline-flex items-center border-b-2 border-light-primary font-label text-label-lg text-light-primary"
+              >
+                <span data-design-text-token="label-lg">Scanner</span>
+              </a>
+              <a
+                href="../backtest-simulator/BacktestSimulator.html"
+                class="h-full inline-flex items-center border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
+              >
+                <span data-design-text-token="label-lg">Simulator</span>
+              </a>
+            </nav>
 
-          <!-- Stocks Universe -->
-          <label data-component-id="input-field-select" data-component-type="input-field" data-component-variant="select" class="flex flex-col gap-gutter-xs">
-            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Stocks</span>
-            <select id="universe-select" class="w-full h-9 px-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-              <option value="Nifty 200" selected>Nifty 200</option>
-              <option value="Nifty 500">Nifty 500</option>
-              <option value="Nifty 50">Nifty 50</option>
-            </select>
-          </label>
-
-          <!-- Scan Date -->
-          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
-            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Scan date</span>
-            <input id="scan-date-input" type="date" value="2021-06-01" class="w-full h-9 px-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-          </label>
-
-          <!-- Base: low of the last -->
-          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
-            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Base (days)</span>
-            <div class="relative flex items-center">
-              <input id="base-days-input" type="number" value="20" min="1" class="w-full h-9 px-gutter-sm pr-12 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-              <span class="absolute right-2.5 font-body text-body-sm text-light-on-surface-variant pointer-events-none" data-design-text-token="body-sm">days</span>
-            </div>
-          </label>
-
-          <!-- Near breakout: within -->
-          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
-            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Near breakout</span>
-            <div class="relative flex items-center">
-              <input id="near-breakout-input" type="number" value="3" step="0.5" min="0" class="w-full h-9 px-gutter-sm pr-10 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-              <span class="absolute right-2.5 font-body text-body-sm text-light-on-surface-variant pointer-events-none" data-design-text-token="body-sm">%</span>
-            </div>
-          </label>
-
-          <!-- Breakout volume at least -->
-          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
-            <span class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-on-surface-variant">
-              <span data-design-text-token="label-sm">Min volume</span>
-              <span class="material-symbols-outlined text-body-sm text-light-on-surface-variant" title="Minimum volume multiple compared to 20-day average" aria-hidden="true">info</span>
-            </span>
-            <div class="relative flex items-center">
-              <input id="volume-mult-input" type="number" value="1.5" step="0.1" min="0.5" class="w-full h-9 px-gutter-sm pr-12 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-              <span class="absolute right-2.5 font-body text-body-sm text-light-on-surface-variant pointer-events-none" data-design-text-token="body-sm">× avg</span>
-            </div>
-          </label>
-        </form>
-
-        <footer class="px-gutter-lg py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex flex-wrap items-center justify-between gap-gutter-md">
-          <div class="flex items-center gap-gutter-md">
-            <span id="scan-summary" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Nifty 200 · 01-06-2021 · 20d base · 1.5× vol</span>
-            <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" id="reset-scan-btn" class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-md hover:bg-light-surface-container-lowest hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
-              <span data-design-text-token="label-md">Reset</span>
+            <button
+              data-component-id="button-icon"
+              data-component-type="button"
+              data-component-variant="icon"
+              type="button"
+              aria-label="Toggle theme"
+              class="inline-flex items-center justify-center w-8 h-8 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+            >
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true"
+                >light_mode</span
+              >
             </button>
           </div>
-          <button type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" id="scan-submit-btn" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
-            <span class="material-symbols-outlined text-body-md" aria-hidden="true">radar</span>
-            <span id="scan-btn-label" data-design-text-token="label-lg">Scan Nifty 200</span>
-          </button>
-        </footer>
-      </article>
-
-      <!-- Screener Results Table -->
-      <section aria-label="Scanner matches" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden">
-        <header class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
-          <div class="flex items-center gap-gutter-sm">
-            <h2 class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Matching setups</h2>
-            <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">6 matches</span>
-          </div>
-          <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">As of Tue, 1 Jun 2021</span>
-        </header>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-light-outline-variant bg-light-surface-container-low">
-                <th scope="col" class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant"><span data-design-text-token="label-sm">Ticker</span></th>
-                <th scope="col" class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right"><span data-design-text-token="label-sm">Close</span></th>
-                <th scope="col" class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right"><span data-design-text-token="label-sm">1D Change</span></th>
-                <th scope="col" class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right"><span data-design-text-token="label-sm">Volume</span></th>
-                <th scope="col" class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant"><span data-design-text-token="label-sm">Setup status</span></th>
-                <th scope="col" class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right"><span data-design-text-token="label-sm">Backtest</span></th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-light-outline-variant">
-              <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
-                <td class="px-gutter-lg py-gutter-md">
-                  <div class="flex items-center gap-gutter-sm">
-                    <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">JSWENERGY</span>
-                    <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">NSE</span>
-                  </div>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹121.79</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <span class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+7.01%</span>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">2.8× avg</td>
-                <td class="px-gutter-lg py-gutter-md font-body text-body-sm text-on-bullish-container" data-design-text-token="body-sm">Breakout · New ATH</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <a href="../backtest-simulator/BacktestSimulator.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container">
-                    <span data-design-text-token="label-md">Open chart</span>
-                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
-                  </a>
-                </td>
-              </tr>
-
-              <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
-                <td class="px-gutter-lg py-gutter-md">
-                  <div class="flex items-center gap-gutter-sm">
-                    <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">ADANIENT</span>
-                    <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">NSE</span>
-                  </div>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹1,412.60</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <span class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+5.42%</span>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">2.1× avg</td>
-                <td class="px-gutter-lg py-gutter-md font-body text-body-sm text-on-bullish-container" data-design-text-token="body-sm">Breakout · New ATH</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <a href="../backtest-simulator/BacktestSimulator.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container">
-                    <span data-design-text-token="label-md">Open chart</span>
-                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
-                  </a>
-                </td>
-              </tr>
-
-              <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
-                <td class="px-gutter-lg py-gutter-md">
-                  <div class="flex items-center gap-gutter-sm">
-                    <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">TATAPOWER</span>
-                    <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">NSE</span>
-                  </div>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹108.35</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <span class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+3.18%</span>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">1.9× avg</td>
-                <td class="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Near resistance · -0.8%</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <a href="../backtest-simulator/BacktestSimulator.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container">
-                    <span data-design-text-token="label-md">Open chart</span>
-                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
-                  </a>
-                </td>
-              </tr>
-
-              <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
-                <td class="px-gutter-lg py-gutter-md">
-                  <div class="flex items-center gap-gutter-sm">
-                    <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">TATASTEEL</span>
-                    <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">NSE</span>
-                  </div>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹1,134.80</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <span class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+2.64%</span>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">1.7× avg</td>
-                <td class="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Near resistance · -1.4%</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <a href="../backtest-simulator/BacktestSimulator.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container">
-                    <span data-design-text-token="label-md">Open chart</span>
-                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
-                  </a>
-                </td>
-              </tr>
-
-              <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
-                <td class="px-gutter-lg py-gutter-md">
-                  <div class="flex items-center gap-gutter-sm">
-                    <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">JSWSTEEL</span>
-                    <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">NSE</span>
-                  </div>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹716.45</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <span class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+2.15%</span>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">1.6× avg</td>
-                <td class="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Near resistance · -2.1%</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <a href="../backtest-simulator/BacktestSimulator.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container">
-                    <span data-design-text-token="label-md">Open chart</span>
-                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
-                  </a>
-                </td>
-              </tr>
-
-              <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
-                <td class="px-gutter-lg py-gutter-md">
-                  <div class="flex items-center gap-gutter-sm">
-                    <span class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">HINDALCO</span>
-                    <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">NSE</span>
-                  </div>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">₹398.90</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <span class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">+1.88%</span>
-                </td>
-                <td class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">1.5× avg</td>
-                <td class="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Near resistance · -2.7%</td>
-                <td class="px-gutter-lg py-gutter-md text-right">
-                  <a href="../backtest-simulator/BacktestSimulator.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container">
-                    <span data-design-text-token="label-md">Open chart</span>
-                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
-                  </a>
-                </td>
-              </tr>
-            </tbody>
-          </table>
         </div>
-      </section>
-    </main>
-  </div>
+      </header>
 
-  <script>
-    (function () {
-      const universeSelect = document.getElementById('universe-select');
-      const scanBtnLabel = document.getElementById('scan-btn-label');
-      const scanSummary = document.getElementById('scan-summary');
-      const scanDateInput = document.getElementById('scan-date-input');
-      const baseDaysInput = document.getElementById('base-days-input');
-      const volumeMultInput = document.getElementById('volume-mult-input');
-      const resetBtn = document.getElementById('reset-scan-btn');
+      <!-- Main Workspace -->
+      <main
+        class="flex-1 w-full max-w-7xl mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg"
+      >
+        <!-- Compact Header Row -->
+        <section class="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center gap-gutter-sm">
+              <h1
+                data-component-id="typography-display"
+                data-component-type="typography"
+                data-component-variant="display"
+                data-design-text-token="headline-lg"
+                class="font-headline text-headline-lg text-light-on-surface"
+              >
+                Breakout scanner
+              </h1>
+              <span
+                class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant"
+              >
+                <span
+                  class="material-symbols-outlined text-body-sm text-light-primary"
+                  aria-hidden="true"
+                  >history</span
+                >
+                <span data-design-text-token="mono-sm">Point-in-time replay</span>
+              </span>
+            </div>
+            <p
+              data-component-id="typography-body"
+              data-component-type="typography"
+              data-component-variant="body"
+              data-design-text-token="body-md"
+              class="font-body text-body-md text-light-on-surface-variant max-w-prose text-pretty"
+            >
+              Scan Nifty 200 or Nifty 500 stocks as of any past trading day using only prices known
+              that day, then open a chart to trade forward.
+            </p>
+          </div>
+        </section>
 
-      function updateSummary() {
-        const u = universeSelect.value;
-        const d = scanDateInput.value ? scanDateInput.value.split('-').reverse().join('-') : '01-06-2021';
-        const b = baseDaysInput.value || '20';
-        const v = volumeMultInput.value || '1.5';
-        scanBtnLabel.textContent = 'Scan ' + u;
-        scanSummary.textContent = u + ' · ' + d + ' · ' + b + 'd base · ' + v + '× vol';
-      }
+        <!-- TradingView-Style Compact Horizontal Filter Strip -->
+        <article
+          data-component-id="card-action"
+          data-component-type="card"
+          data-component-variant="action"
+          class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden"
+        >
+          <form
+            id="scanner-form"
+            class="p-gutter-lg grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-gutter-md items-end"
+          >
+            <!-- Setup -->
+            <label
+              data-component-id="input-field-select"
+              data-component-type="input-field"
+              data-component-variant="select"
+              class="flex flex-col gap-gutter-xs"
+            >
+              <span
+                class="font-label text-label-sm text-light-on-surface-variant"
+                data-design-text-token="label-sm"
+                >Setup</span
+              >
+              <select
+                id="setup-select"
+                class="w-full h-9 px-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+              >
+                <option value="all-time-high" selected>All-time high</option>
+                <option value="52-week-high">52-week high</option>
+                <option value="range-breakout">Range breakout</option>
+                <option value="near-resistance">Near resistance</option>
+              </select>
+            </label>
 
-      [universeSelect, scanDateInput, baseDaysInput, volumeMultInput].forEach(function (el) {
-        el.addEventListener('input', updateSummary);
-        el.addEventListener('change', updateSummary);
-      });
+            <!-- Stocks Universe -->
+            <label
+              data-component-id="input-field-select"
+              data-component-type="input-field"
+              data-component-variant="select"
+              class="flex flex-col gap-gutter-xs"
+            >
+              <span
+                class="font-label text-label-sm text-light-on-surface-variant"
+                data-design-text-token="label-sm"
+                >Stocks</span
+              >
+              <select
+                id="universe-select"
+                class="w-full h-9 px-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+              >
+                <option value="Nifty 200" selected>Nifty 200</option>
+                <option value="Nifty 500">Nifty 500</option>
+                <option value="Nifty 50">Nifty 50</option>
+              </select>
+            </label>
 
-      resetBtn.addEventListener('click', function () {
-        document.getElementById('setup-select').value = 'all-time-high';
-        universeSelect.value = 'Nifty 200';
-        scanDateInput.value = '2021-06-01';
-        baseDaysInput.value = '20';
-        document.getElementById('near-breakout-input').value = '3';
-        volumeMultInput.value = '1.5';
-        updateSummary();
-      });
-    })();
-  </script>
+            <!-- Scan Date -->
+            <label
+              data-component-id="input-field-text"
+              data-component-type="input-field"
+              data-component-variant="text"
+              class="flex flex-col gap-gutter-xs"
+            >
+              <span
+                class="font-label text-label-sm text-light-on-surface-variant"
+                data-design-text-token="label-sm"
+                >Scan date</span
+              >
+              <input
+                id="scan-date-input"
+                type="date"
+                value="2021-06-01"
+                class="w-full h-9 px-gutter-sm rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+              />
+            </label>
 
+            <!-- Base: low of the last -->
+            <label
+              data-component-id="input-field-text"
+              data-component-type="input-field"
+              data-component-variant="text"
+              class="flex flex-col gap-gutter-xs"
+            >
+              <span
+                class="font-label text-label-sm text-light-on-surface-variant"
+                data-design-text-token="label-sm"
+                >Base (days)</span
+              >
+              <div class="relative flex items-center">
+                <input
+                  id="base-days-input"
+                  type="number"
+                  value="20"
+                  min="1"
+                  class="w-full h-9 px-gutter-sm pr-12 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+                />
+                <span
+                  class="absolute right-2.5 font-body text-body-sm text-light-on-surface-variant pointer-events-none"
+                  data-design-text-token="body-sm"
+                  >days</span
+                >
+              </div>
+            </label>
 
-</body></html>
+            <!-- Near breakout: within -->
+            <label
+              data-component-id="input-field-text"
+              data-component-type="input-field"
+              data-component-variant="text"
+              class="flex flex-col gap-gutter-xs"
+            >
+              <span
+                class="font-label text-label-sm text-light-on-surface-variant"
+                data-design-text-token="label-sm"
+                >Near breakout</span
+              >
+              <div class="relative flex items-center">
+                <input
+                  id="near-breakout-input"
+                  type="number"
+                  value="3"
+                  step="0.5"
+                  min="0"
+                  class="w-full h-9 px-gutter-sm pr-10 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+                />
+                <span
+                  class="absolute right-2.5 font-body text-body-sm text-light-on-surface-variant pointer-events-none"
+                  data-design-text-token="body-sm"
+                  >%</span
+                >
+              </div>
+            </label>
+
+            <!-- Breakout volume at least -->
+            <label
+              data-component-id="input-field-text"
+              data-component-type="input-field"
+              data-component-variant="text"
+              class="flex flex-col gap-gutter-xs"
+            >
+              <span
+                class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-on-surface-variant"
+              >
+                <span data-design-text-token="label-sm">Min volume</span>
+                <span
+                  class="material-symbols-outlined text-body-sm text-light-on-surface-variant"
+                  title="Minimum volume multiple compared to 20-day average"
+                  aria-hidden="true"
+                  >info</span
+                >
+              </span>
+              <div class="relative flex items-center">
+                <input
+                  id="volume-mult-input"
+                  type="number"
+                  value="1.5"
+                  step="0.1"
+                  min="0.5"
+                  class="w-full h-9 px-gutter-sm pr-12 rounded-sm border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+                />
+                <span
+                  class="absolute right-2.5 font-body text-body-sm text-light-on-surface-variant pointer-events-none"
+                  data-design-text-token="body-sm"
+                  >× avg</span
+                >
+              </div>
+            </label>
+          </form>
+
+          <footer
+            class="px-gutter-lg py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex flex-wrap items-center justify-between gap-gutter-md"
+          >
+            <div class="flex items-center gap-gutter-md">
+              <span
+                id="scan-summary"
+                class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums"
+                data-design-text-token="mono-sm"
+                >Nifty 200 · 01-06-2021 · 20d base · 1.5× vol</span
+              >
+              <button
+                data-component-id="button-tertiary"
+                data-component-type="button"
+                data-component-variant="tertiary"
+                type="button"
+                id="reset-scan-btn"
+                class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant font-label text-label-md hover:bg-light-surface-container-lowest hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+              >
+                <span data-design-text-token="label-md">Reset</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              data-component-id="button-primary"
+              data-component-type="button"
+              data-component-variant="primary"
+              id="scan-submit-btn"
+              class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+            >
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">radar</span>
+              <span id="scan-btn-label" data-design-text-token="label-lg">Scan Nifty 200</span>
+            </button>
+          </footer>
+        </article>
+
+        <!-- Screener Results Table -->
+        <section
+          aria-label="Scanner matches"
+          class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden"
+        >
+          <header
+            class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md"
+          >
+            <div class="flex items-center gap-gutter-sm">
+              <h2
+                class="font-title text-title-sm text-light-on-surface"
+                data-design-text-token="title-sm"
+              >
+                Matching setups
+              </h2>
+              <span
+                class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant tabular-nums"
+                data-design-text-token="mono-sm"
+                >6 matches</span
+              >
+            </div>
+            <span
+              class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums"
+              data-design-text-token="mono-sm"
+              >As of Tue, 1 Jun 2021</span
+            >
+          </header>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant bg-light-surface-container-low">
+                  <th
+                    scope="col"
+                    class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant"
+                  >
+                    <span data-design-text-token="label-sm">Ticker</span>
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right"
+                  >
+                    <span data-design-text-token="label-sm">Close</span>
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right"
+                  >
+                    <span data-design-text-token="label-sm">1D Change</span>
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right"
+                  >
+                    <span data-design-text-token="label-sm">Volume</span>
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant"
+                  >
+                    <span data-design-text-token="label-sm">Setup status</span>
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-gutter-lg py-gutter-sm font-label text-label-sm text-light-on-surface-variant text-right"
+                  >
+                    <span data-design-text-token="label-sm">Backtest</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant">
+                <tr
+                  class="hover:bg-light-surface-container-low transition-colors duration-state-change"
+                >
+                  <td class="px-gutter-lg py-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span
+                        class="font-title text-title-sm text-light-on-surface"
+                        data-design-text-token="title-sm"
+                        >JSWENERGY</span
+                      >
+                      <span
+                        class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant"
+                        data-design-text-token="mono-sm"
+                        >NSE</span
+                      >
+                    </div>
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    ₹121.79
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <span
+                      class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums"
+                      data-design-text-token="mono-sm"
+                      >+7.01%</span
+                    >
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    2.8× avg
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md font-body text-body-sm text-on-bullish-container"
+                    data-design-text-token="body-sm"
+                  >
+                    Breakout · New ATH
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <a
+                      href="../backtest-simulator/BacktestSimulator.html"
+                      class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container"
+                    >
+                      <span data-design-text-token="label-md">Open chart</span>
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true"
+                        >arrow_forward</span
+                      >
+                    </a>
+                  </td>
+                </tr>
+
+                <tr
+                  class="hover:bg-light-surface-container-low transition-colors duration-state-change"
+                >
+                  <td class="px-gutter-lg py-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span
+                        class="font-title text-title-sm text-light-on-surface"
+                        data-design-text-token="title-sm"
+                        >ADANIENT</span
+                      >
+                      <span
+                        class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant"
+                        data-design-text-token="mono-sm"
+                        >NSE</span
+                      >
+                    </div>
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    ₹1,412.60
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <span
+                      class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums"
+                      data-design-text-token="mono-sm"
+                      >+5.42%</span
+                    >
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    2.1× avg
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md font-body text-body-sm text-on-bullish-container"
+                    data-design-text-token="body-sm"
+                  >
+                    Breakout · New ATH
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <a
+                      href="../backtest-simulator/BacktestSimulator.html"
+                      class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container"
+                    >
+                      <span data-design-text-token="label-md">Open chart</span>
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true"
+                        >arrow_forward</span
+                      >
+                    </a>
+                  </td>
+                </tr>
+
+                <tr
+                  class="hover:bg-light-surface-container-low transition-colors duration-state-change"
+                >
+                  <td class="px-gutter-lg py-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span
+                        class="font-title text-title-sm text-light-on-surface"
+                        data-design-text-token="title-sm"
+                        >TATAPOWER</span
+                      >
+                      <span
+                        class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant"
+                        data-design-text-token="mono-sm"
+                        >NSE</span
+                      >
+                    </div>
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    ₹108.35
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <span
+                      class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums"
+                      data-design-text-token="mono-sm"
+                      >+3.18%</span
+                    >
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    1.9× avg
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant"
+                    data-design-text-token="body-sm"
+                  >
+                    Near resistance · -0.8%
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <a
+                      href="../backtest-simulator/BacktestSimulator.html"
+                      class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container"
+                    >
+                      <span data-design-text-token="label-md">Open chart</span>
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true"
+                        >arrow_forward</span
+                      >
+                    </a>
+                  </td>
+                </tr>
+
+                <tr
+                  class="hover:bg-light-surface-container-low transition-colors duration-state-change"
+                >
+                  <td class="px-gutter-lg py-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span
+                        class="font-title text-title-sm text-light-on-surface"
+                        data-design-text-token="title-sm"
+                        >TATASTEEL</span
+                      >
+                      <span
+                        class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant"
+                        data-design-text-token="mono-sm"
+                        >NSE</span
+                      >
+                    </div>
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    ₹1,134.80
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <span
+                      class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums"
+                      data-design-text-token="mono-sm"
+                      >+2.64%</span
+                    >
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    1.7× avg
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant"
+                    data-design-text-token="body-sm"
+                  >
+                    Near resistance · -1.4%
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <a
+                      href="../backtest-simulator/BacktestSimulator.html"
+                      class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container"
+                    >
+                      <span data-design-text-token="label-md">Open chart</span>
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true"
+                        >arrow_forward</span
+                      >
+                    </a>
+                  </td>
+                </tr>
+
+                <tr
+                  class="hover:bg-light-surface-container-low transition-colors duration-state-change"
+                >
+                  <td class="px-gutter-lg py-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span
+                        class="font-title text-title-sm text-light-on-surface"
+                        data-design-text-token="title-sm"
+                        >JSWSTEEL</span
+                      >
+                      <span
+                        class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant"
+                        data-design-text-token="mono-sm"
+                        >NSE</span
+                      >
+                    </div>
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    ₹716.45
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <span
+                      class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums"
+                      data-design-text-token="mono-sm"
+                      >+2.15%</span
+                    >
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    1.6× avg
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant"
+                    data-design-text-token="body-sm"
+                  >
+                    Near resistance · -2.1%
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <a
+                      href="../backtest-simulator/BacktestSimulator.html"
+                      class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container"
+                    >
+                      <span data-design-text-token="label-md">Open chart</span>
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true"
+                        >arrow_forward</span
+                      >
+                    </a>
+                  </td>
+                </tr>
+
+                <tr
+                  class="hover:bg-light-surface-container-low transition-colors duration-state-change"
+                >
+                  <td class="px-gutter-lg py-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span
+                        class="font-title text-title-sm text-light-on-surface"
+                        data-design-text-token="title-sm"
+                        >HINDALCO</span
+                      >
+                      <span
+                        class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant"
+                        data-design-text-token="mono-sm"
+                        >NSE</span
+                      >
+                    </div>
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    ₹398.90
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <span
+                      class="px-gutter-xs py-0.5 rounded-xs bg-bullish-container text-on-bullish-container font-mono text-mono-sm tabular-nums"
+                      data-design-text-token="mono-sm"
+                      >+1.88%</span
+                    >
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md text-right font-mono text-mono-md text-light-on-surface tabular-nums"
+                    data-design-text-token="mono-md"
+                  >
+                    1.5× avg
+                  </td>
+                  <td
+                    class="px-gutter-lg py-gutter-md font-body text-body-sm text-light-on-surface-variant"
+                    data-design-text-token="body-sm"
+                  >
+                    Near resistance · -2.7%
+                  </td>
+                  <td class="px-gutter-lg py-gutter-md text-right">
+                    <a
+                      href="../backtest-simulator/BacktestSimulator.html"
+                      class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:text-light-primary-container"
+                    >
+                      <span data-design-text-token="label-md">Open chart</span>
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true"
+                        >arrow_forward</span
+                      >
+                    </a>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        const universeSelect = document.getElementById("universe-select");
+        const scanBtnLabel = document.getElementById("scan-btn-label");
+        const scanSummary = document.getElementById("scan-summary");
+        const scanDateInput = document.getElementById("scan-date-input");
+        const baseDaysInput = document.getElementById("base-days-input");
+        const volumeMultInput = document.getElementById("volume-mult-input");
+        const resetBtn = document.getElementById("reset-scan-btn");
+
+        function updateSummary() {
+          const u = universeSelect.value;
+          const d = scanDateInput.value
+            ? scanDateInput.value.split("-").reverse().join("-")
+            : "01-06-2021";
+          const b = baseDaysInput.value || "20";
+          const v = volumeMultInput.value || "1.5";
+          scanBtnLabel.textContent = "Scan " + u;
+          scanSummary.textContent = u + " · " + d + " · " + b + "d base · " + v + "× vol";
+        }
+
+        [universeSelect, scanDateInput, baseDaysInput, volumeMultInput].forEach(function (el) {
+          el.addEventListener("input", updateSummary);
+          el.addEventListener("change", updateSummary);
+        });
+
+        resetBtn.addEventListener("click", function () {
+          document.getElementById("setup-select").value = "all-time-high";
+          universeSelect.value = "Nifty 200";
+          scanDateInput.value = "2021-06-01";
+          baseDaysInput.value = "20";
+          document.getElementById("near-breakout-input").value = "3";
+          volumeMultInput.value = "1.5";
+          updateSummary();
+        });
+      })();
+    </script>
+  </body>
+</html>
