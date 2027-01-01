@@ -38,6 +38,15 @@ export function timeAgo(iso: string, now: number): string {
   return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
+/** Avatar letters: "High trader" is HT, a single name or an email its first two letters. */
+export function initials({ name, email }: { name: string | null; email: string }): string {
+  const words = (name?.trim() || email).split(/\s+/).map((word) => Array.from(word));
+  const first = words[0] ?? [];
+  const last = words.length > 1 ? words[words.length - 1] : undefined;
+  const letters = last ? [first[0], last[0]] : first.slice(0, 2);
+  return letters.join("").toUpperCase();
+}
+
 /** Short day label, e.g. "Wed, 3 Mar 2021". */
 export function dayLabel(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
