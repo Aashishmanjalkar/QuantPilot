@@ -1753,7 +1753,11 @@ td.scan-status:not(.pos) {
 
 /* Market home */
 
-.market-title {
+.market-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
 
@@ -2803,4 +2807,70 @@ button.cal-cell {
 
 .profile-head p {
   margin: 0;
+}
+
+/* Demo video */
+
+.demo {
+  width: min(880px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - 2 * var(--gutter));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+/* It takes focus when it opens; its buttons keep their own focus rings. */
+.demo:focus-visible {
+  outline: none;
+}
+
+.demo::backdrop {
+  background: rgba(17, 19, 28, 0.6);
+}
+
+.demo-head,
+.demo-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.demo-foot {
+  border-top: 1px solid var(--border-light);
+}
+
+.demo-foot .btn-primary {
+  flex: none;
+  text-decoration: none;
+}
+
+/* Gives up height first, so the steps and buttons stay in view on a short screen. */
+.demo-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 240px);
+  min-height: 180px;
+  background: var(--raised);
+}
+
+.demo-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2) 40px;
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-4) 40px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@media (max-width: 760px) {
+  .demo-steps {
+    grid-template-columns: 1fr;
+  }
 }

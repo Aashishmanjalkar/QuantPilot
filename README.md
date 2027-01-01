@@ -13,6 +13,8 @@ simulations, not investment advice.
 
 ## Try it
 
+A short demo video opens on your first visit to the home page; **How it works** plays it again.
+
 You need Docker with Compose, and Git.
 
 ```sh
@@ -45,7 +47,7 @@ Prices come from Yahoo Finance, so this needs an internet connection. To run off
 | Trading simulator  | `/simulator`        | Trade several stocks from one shared wallet, with a trade history and daily results                                                   |
 | Strategy backtests | `/strategies`       | Test RSI or channel breakout rules on one stock, and see returns, drawdown, win rate, the equity curve and every trade on the chart   |
 | Profile            | `/profile`          | Sign in, and find your simulator wallet, stock replays and backtests in one place                                                     |
-| Market chart       | `/`                 | Search for a company and view its price and volume                                                                                    |
+| Market chart       | `/`                 | Search for a company, view its price and volume, and watch the demo                                                                   |
 
 ## How it keeps results honest
 

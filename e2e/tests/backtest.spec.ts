@@ -461,3 +461,29 @@ test("QP-E2E-014 home lists market news below the chart; a failed load can be re
   await expect(link).toHaveAttribute("href", "https://news.google.com/rss/articles/a");
   await expect(link).toHaveAttribute("target", "_blank");
 });
+
+test.describe("first visit", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("QP-E2E-019 the demo opens once by itself, plays, and can be reopened", async ({ page }) => {
+    await page.goto("/");
+    const demo = page.getByRole("dialog", { name: "How QuantPilot works" });
+    await expect(demo).toBeVisible();
+    const video = demo.locator("video");
+    await expect
+      .poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime))
+      .toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await expect(demo).toBeHidden();
+    await expect(page.locator("video")).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Market summary" })).toBeVisible();
+    const button = page.getByRole("button", { name: "How it works" });
+    await button.click(); // a demo opened by the reload would block this click
+    await expect(demo).toBeVisible();
+    await demo.getByRole("link", { name: "Open the scanner" }).click();
+    await expect(page).toHaveURL(/\/scanner$/);
+    await expect(demo).toBeHidden();
+  });
+});

@@ -17,7 +17,7 @@ As of 2026-12-27. How each part works is in [architecture](docs/architecture.md)
 
 | Feature | Where in the UI |
 |---|---|
-| Market home: price chart with volume (Nifty 50 by default), company-name search, latest market news | `/` |
+| Market home: price chart with volume (Nifty 50 by default), company-name search, latest market news, and a demo video that opens on the first visit | `/` |
 | Strategy backtests: RSI, and channel breakout with an optional stop loss | `/strategies`, `/strategies/rsi`, `/strategies/breakout` |
 | Backtest results: live progress, metrics, equity curve, candles with trade markers | `/backtests/[id]` |
 | Breakout scanner: Nifty 200 or 500 as of any past day, N-day or all-time high | `/scanner` |
@@ -59,6 +59,8 @@ Run from the repository root; use `corepack pnpm` if `pnpm` is not on PATH.
 - SQL runs on both `node:sqlite` and D1 (`apps/api/src/db.ts`). Change tables with a new file in
   `apps/api/migrations`; never edit one that has been applied. D1 rows are limited to 2 MB.
 - `/scanner/backtest` reuses the simulator's components; check both pages after changing them.
+- The demo video is a recording of the scanner and replay pages. After a visible change to them, run
+  `pnpm demo:record` (needs the running stack with live prices).
 - Colors are CSS variables in `apps/web/src/app/globals.css`, set for both light and dark.
   Green and red are only for prices and P&L.
 
