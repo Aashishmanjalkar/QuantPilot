@@ -18,13 +18,14 @@ honest backtest methodology matter more than feature count.
 | Path | Tech | Responsibility | Talks to |
 |---|---|---|---|
 | `apps/web` | Next.js, TypeScript | UI: strategy input, saved strategies, results charts, job progress | `apps/api` (HTTP + WebSocket) |
-| `apps/api` | Express, TypeScript, SQLite | Accounts, sessions, wallets, backtest runs and their queue, progress events. Public API surface. | SQLite (D1 on Cloudflare), `services/quant` |
+| `apps/api` | Express, TypeScript, SQLite | Accounts, sessions, wallets, backtest runs and their queue, progress events. Public API surface. | SQLite (D1 on Cloudflare, Turso on Vercel), `services/quant` |
 | `services/quant` | Python, FastAPI, Pydantic, pandas | Strategy schema (owner), NL→strategy parsing via LLM, market data, indicators, backtest engine, metrics, result explanation | Claude API, market data provider, SQLite file (price cache) |
 | `packages/shared` | TypeScript | Generated strategy JSON Schema and TS types, and the simulator wallet schema, consumed by `apps/*` | — |
 
 Infrastructure: Docker Compose runs the three services, each keeping its data in a SQLite file on a
 volume. On Cloudflare the same code runs as two Workers, a Container, a D1 database and a queue;
-see [deployment](deployment.md).
+see [deployment](deployment.md). On Vercel it runs as three services of one project with a Turso
+database; see [Vercel deployment](deployment-vercel.md).
 
 ## Main flow (first milestone)
 
@@ -44,14 +45,15 @@ First milestone = steps 1–6 for one RSI strategy on one ticker, end to end.
   asks `services/quant` `POST /strategies/validate` for semantic checks (for example date
   order) before storing anything; it returns `202` with the run. `GET /api/backtests/:id`
   returns the run. `GET /ws?runId=` sends `{"type":"run","run":...}` snapshots read from
-  the database on connect and on each change, then closes at `completed`/`failed`. Cloudflare has
-  no WebSocket here: the results page polls `GET /api/backtests/:id` instead, as it does whenever
+  the database on connect and on each change, then closes at `completed`/`failed`. Cloudflare and
+  Vercel have no WebSocket here: the results page polls `GET /api/backtests/:id` instead, as it does whenever
   a socket drops.
 - Backtests get two attempts for retryable failures (quant timeout/5xx), none for input errors
   (quant 4xx). Locally the queue runs inside the API process (`localQueue.ts`) and unfinished runs
   are queued again at startup, so there must be only one API process. On Cloudflare it is
   Cloudflare Queues (`worker.ts`); a run whose job is lost ends in the dead-letter queue, which
-  marks it failed.
+  marks it failed. On Vercel the run continues in the API function after the response
+  (`vercelRuntime.ts`); a run left unfinished is marked failed when it is next read.
 - Results are stored in parts of 500,000 characters, because a D1 row holds at most 2 MB.
 - Accounts (`accountRoutes.ts`, `accounts.ts`): email and password (scrypt), or Google (OpenID
   Connect code flow with PKCE, state and nonce). The session is a random token in an `HttpOnly`,

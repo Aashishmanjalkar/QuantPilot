@@ -18,6 +18,7 @@ Status: milestone 1 landed (2026-11-23); `apps/api`, `apps/web`, `services/quant
 | Verification and test IDs | Planning acceptance checks, writing tests, verifying | [Testing guide](testing.md) |
 | Requirements, tracker, commits, PRs | Planning, branching, committing, opening PRs | [Work conventions](work.md) |
 | Deployment | Publishing to Cloudflare, `wrangler.jsonc`, `worker.ts` | [Deployment guide](deployment.md) |
+| Vercel deployment | `vercel.json`, `vercel.ts`, `turso.ts` | [Vercel deployment](deployment-vercel.md) |
 | Environment and services | Running the stack, env vars, secrets, cleanup | [Environment guide](environment.md) |
 | Significant decisions | Changing anything an ADR covers, or making a new tradeoff | [ADR index](adr/README.md) |
 | Domain vocabulary | Naming, strategy/backtest semantics | [Glossary](glossary.md) |

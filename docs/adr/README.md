@@ -13,3 +13,4 @@ Numbers are never reused; superseded ADRs stay with a link to their replacement.
 | [0003](0003-llm-provider.md) | Claude API for strategy parsing, behind a provider interface | Accepted |
 | [0004](0004-market-data-source.md) | yfinance with caching behind a DataProvider interface | Accepted; cache storage replaced by 0005 |
 | [0005](0005-sqlite-and-cloudflare.md) | SQLite storage, one codebase for Docker and Cloudflare | Accepted |
+| [0006](0006-vercel-services.md) | Vercel as a second deployment target | Accepted |

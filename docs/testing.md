@@ -68,6 +68,10 @@ Current IDs (milestone 1):
 | QP-IT-018 | Wallets are per user; an outdated save is refused | same |
 | QP-IT-019 | Wallet size, key, data and sign-in checks | same |
 | QP-IT-020 | A user's list holds only their own backtests | same |
+| QP-IT-021 | Each migration is applied to Turso once | `apps/api/test/integration/vercel.test.ts` |
+| QP-IT-022 | Vercel setup: sign up, run a backtest after the response, list it | same |
+| QP-IT-023 | Vercel setup: a run left unfinished is failed when read | same |
+| QP-IT-024 | Vercel setup: every address of a deployment may write | same |
 | QP-E2E-001 | Submit RSI strategy, see metrics, chart, trades; run persisted | `e2e/tests/backtest.spec.ts` |
 | QP-E2E-002 | Invalid strategy shows field errors, stays on form | same |
 | QP-E2E-003 | Unknown ticker shows a failed run with the reason | same |

@@ -61,3 +61,36 @@ function userMessage(err: unknown): string {
   if (err instanceof QuantError) return err.message;
   return "Backtest failed due to an internal error";
 }
+
+/**
+ * Runs a stored run to the end inside this process, retrying as a queue would. `stopped`
+ * lets a process that is shutting down leave the run for its successor.
+ */
+export async function runBacktest(
+  runId: string,
+  deps: { store: RunStore; quant: QuantClient },
+  options: {
+    backoffMs?: number;
+    reportProgress?: (progress: number) => Promise<void>;
+    stopped?: () => boolean;
+  } = {},
+): Promise<void> {
+  const {
+    backoffMs = 2_000,
+    reportProgress = (p) => deps.store.setProgress(runId, p),
+    stopped = () => false,
+  } = options;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS && !stopped(); attempt++) {
+    if (attempt > 1) await new Promise((r) => setTimeout(r, backoffMs));
+    try {
+      await processBacktest({ runId, attempt, maxAttempts: MAX_ATTEMPTS, reportProgress }, deps);
+      break;
+    } catch (err) {
+      const reason = err instanceof Error ? err.name : "unknown";
+      console.error(`backtest ${runId} attempt ${attempt} failed: ${reason}`);
+      if (err instanceof PermanentJobError) break;
+    }
+  }
+  // Covers failures the job could not record itself.
+  if (!stopped()) await deps.store.failIfUnfinished(runId, LOST_JOB_MESSAGE);
+}
